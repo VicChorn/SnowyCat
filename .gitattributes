@@ -1,0 +1,15 @@
+# Normalise text files; keep Windows-only files with CRLF so they open nicely in Notepad.
+* text=auto
+*.swift text eol=lf
+*.sh text eol=lf
+*.cs text
+"windows/Read me.txt" text eol=crlf
+*.manifest text eol=crlf
+
+# Binary assets
+*.png binary
+*.gif binary
+*.ico binary
+*.icns binary
+*.dmg binary
+*.zip binary

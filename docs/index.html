@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SnowyCat · a cosy winter for your desktop</title>
+<meta name="description" content="Free app for macOS and Windows: gentle snow that piles up on your windows, a pixel-art fireplace, and four little pixel pets.">
+<meta property="og:title" content="SnowyCat · a cosy winter for your desktop">
+<meta property="og:description" content="Gentle snow that piles up on your windows, a crackling pixel-art fireplace, and four little pixel pets. Free for macOS and Windows.">
+<meta property="og:image" content="https://vicchorn.github.io/SnowyCat/media/snow-desktop.png">
+<link rel="icon" href="media/icon.png">
+<style>
+  :root {
+    --ink: #f4f1ff;
+    --soft: #c9cdef;
+    --dim: #9aa2d2;
+    --card: rgba(255, 255, 255, 0.06);
+    --line: rgba(255, 255, 255, 0.12);
+    --warm: #ffc87a;
+    --warm2: #ff9a6a;
+    --night: #0c1430;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    font: 17px/1.6 ui-rounded, "SF Pro Rounded", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    background:
+      radial-gradient(1200px 600px at 50% -10%, #2c3a7a 0%, transparent 60%),
+      radial-gradient(900px 500px at 50% 110%, rgba(255, 160, 110, 0.18) 0%, transparent 70%),
+      linear-gradient(180deg, #0b1230 0%, #141e46 40%, #1d2858 75%, #262f5e 100%);
+    background-attachment: fixed;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  #snow { position: fixed; inset: 0; pointer-events: none; z-index: 0; }
+  main, footer { position: relative; z-index: 1; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 22px; }
+  a { color: var(--warm); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* Hero */
+  header.hero { text-align: center; padding: 72px 0 26px; }
+  .logo { width: 112px; height: 112px; filter: drop-shadow(0 10px 30px rgba(120, 150, 255, 0.35)); }
+  h1 {
+    font-size: clamp(44px, 7vw, 76px); line-height: 1; margin: 18px 0 10px; letter-spacing: -1px;
+    text-shadow: 0 4px 30px rgba(150, 170, 255, 0.35);
+  }
+  .tag { font-size: clamp(18px, 2.4vw, 22px); color: var(--soft); max-width: 640px; margin: 0 auto; }
+  .tag em { color: var(--ink); font-style: normal; }
+  .buttons { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin: 30px 0 10px; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 14px 22px; border-radius: 16px; font-weight: 700; font-size: 17px; color: #2a1608;
+    background: linear-gradient(180deg, var(--warm), var(--warm2));
+    box-shadow: 0 10px 30px rgba(255, 150, 90, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .btn:hover { text-decoration: none; transform: translateY(-2px); box-shadow: 0 14px 34px rgba(255, 150, 90, 0.45), inset 0 1px 0 rgba(255,255,255,.6); }
+  .btn.ghost { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
+  .btn svg { width: 20px; height: 20px; }
+  .small { color: var(--dim); font-size: 14px; }
+
+  /* Screens */
+  .screen {
+    margin: 34px auto 0; max-width: 960px; border-radius: 16px; overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    background: #0b1230;
+  }
+  .screen img { display: block; width: 100%; height: auto; }
+  .caption { text-align: center; color: var(--dim); font-size: 14px; margin-top: 12px; }
+
+  section { padding: 70px 0 10px; }
+  h2 { font-size: clamp(28px, 4vw, 40px); margin: 0 0 8px; text-align: center; }
+  .lead { text-align: center; color: var(--soft); max-width: 680px; margin: 0 auto 30px; }
+
+  /* Feature tiles */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  .tile {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px 20px 18px;
+    backdrop-filter: blur(6px);
+  }
+  .tile .ico { font-size: 26px; }
+  .tile h3 { margin: 6px 0 4px; font-size: 18px; }
+  .tile p { margin: 0; color: var(--soft); font-size: 15px; }
+
+  /* Pets */
+  .pets { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-top: 26px; }
+  .pet { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+  .pet h3 { margin: 0; font-size: 20px; }
+  .pet .kind { color: var(--warm); font-size: 14px; font-weight: 600; }
+  .pet p { margin: 8px 0 0; color: var(--soft); font-size: 15px; }
+  .pixel { image-rendering: pixelated; }
+  .gif { display: block; margin: 0 auto; max-width: 100%; border-radius: 14px; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; align-items: start; }
+  @media (max-width: 820px) { .two { grid-template-columns: 1fr; } }
+
+  /* Install */
+  .os { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 24px 26px; }
+  .os h3 { margin: 0 0 4px; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+  .os .req { color: var(--dim); font-size: 14px; margin-bottom: 12px; }
+  .os ol { margin: 0; padding-left: 22px; }
+  .os li { margin: 6px 0; color: var(--soft); }
+  .os li b { color: var(--ink); }
+  .os .note { margin-top: 14px; font-size: 14px; color: var(--dim); }
+  code { background: rgba(0,0,0,.3); padding: 2px 6px; border-radius: 6px; font-size: 13px; color: var(--ink); }
+  kbd { background: rgba(255,255,255,.1); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: 14px; }
+
+  footer { text-align: center; padding: 80px 0 60px; color: var(--dim); font-size: 14px; }
+  .village { display: block; width: 100%; max-width: 960px; margin: 0 auto 26px; border-radius: 16px; opacity: .95; }
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+<main>
+  <div class="wrap">
+    <header class="hero">
+      <img class="logo" src="media/icon.png" alt="">
+      <h1>SnowyCat</h1>
+      <p class="tag"><em>A cosy winter for your desktop.</em> Gentle snow that piles up on your windows, a crackling pixel-art fireplace, and four little pixel pets who live along the bottom of your screen.</p>
+      <div class="buttons">
+        <a class="btn" href="https://github.com/VicChorn/SnowyCat/releases/latest/download/SnowyCat-macOS.dmg">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9s-1.9-.9-3.2-.8c-1.6 0-3.1 1-4 2.4-1.7 2.9-.4 7.3 1.2 9.7.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.2.8 2.1-1.2 2.9-2.4c.9-1.4 1.3-2.7 1.3-2.8 0 0-2.4-.9-2.4-3.8zM14 5.4c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.6 2.8-1.4z"/></svg>
+          Download for macOS
+        </a>
+        <a class="btn" href="https://github.com/VicChorn/SnowyCat/releases/latest/download/SnowyCat-Windows.zip">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.5 4.4v7.2H3zM11.5 4.3 21 3v8.6h-9.5zM3 12.5h7.5v7.2L3 18.6zM11.5 12.5H21V21l-9.5-1.3z"/></svg>
+          Download for Windows
+        </a>
+      </div>
+      <p class="small">Free and open source · macOS 13+ (Apple Silicon &amp; Intel) · Windows 10 &amp; 11 (beta) · <a href="#install">How to install</a></p>
+    </header>
+
+    <div class="screen"><img src="media/snow-desktop.gif" alt="Gentle snow over a desktop with a Swiss mountain village wallpaper, building up on two windows; one window is shaken and the snow falls off" width="960" height="600"></div>
+    <p class="caption">Just the snow, at the gentle default amount. Shake a window and the snow tumbles off. (Sped up: in real life it takes a few minutes to build up.)</p>
+  </div>
+
+  <section>
+    <div class="wrap">
+      <h2>Snow that knows where your windows are</h2>
+      <p class="lead">SnowyCat sits quietly on top of everything, lets every click through, and gets out of the way when you watch a film full screen.</p>
+      <div class="tiles">
+        <div class="tile"><div class="ico">❄️</div><h3>Gentle snowfall</h3><p>Two layers of flakes, with adjustable amount, flake size and wind.</p></div>
+        <div class="tile"><div class="ico">🪟</div><h3>Piles up on windows</h3><p>Snow settles on top of every window and moves with it. Close a window and its snow tumbles down.</p></div>
+        <div class="tile"><div class="ico">👋</div><h3>Shake it off</h3><p>Grab a window by its title bar and give it a shake to knock the snow off.</p></div>
+        <div class="tile"><div class="ico">🏔️</div><h3>A drift on the ground</h3><p>Snow gathers along the bottom of each screen, and on Windows on top of the taskbar.</p></div>
+        <div class="tile"><div class="ico">🌨️</div><h3>Bury my desktop</h3><p>One click for a 25-second blizzard. "Shake it all off" clears it again.</p></div>
+        <div class="tile"><div class="ico">📸</div><h3>Snow-free screenshots</h3><p>Snow hides itself while you take a screenshot or share your screen.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Then turn on the friends</h2>
+      <p class="lead">A pixel-art fireplace and four little pets, each switchable on its own. They wander, nap, purr when you stroke them with the cursor, answer when you click, and let you pick them up.</p>
+      <div class="screen"><img class="pixel" src="media/hero.gif" alt="Snow on windows, a fireplace, two cats, a corgi and a bear" width="960" height="460"></div>
+
+      <div class="pets">
+        <div class="pet"><h3>Lana</h3><div class="kind">black cat · she</div><p>Slim, with warm brown eyes. Loves a big stretch and the odd burst of zoomies.</p></div>
+        <div class="pet"><h3>Tory</h3><div class="kind">brown tabby · he</div><p>Bigger and rounder. Never far from his ball of yarn: crouch, wiggle, swat, chase.</p></div>
+        <div class="pet"><h3>Biscuit</h3><div class="kind">corgi · he</div><p>Big ears, white socks, fluffy bottom. Sploots, rolls over for belly rubs and woofs hello.</p></div>
+        <div class="pet"><h3>Mishytka</h3><div class="kind">teddy bear · he</div><p>A round little bear in a striped scarf. Honey, waving, snowflake catching and the best hugs.</p></div>
+      </div>
+      <p class="caption">On Windows the cats and the corgi are called Mochi, Waffles and Noodle.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <img class="gif pixel" src="media/pets.gif" alt="The four pets sitting, purring, doing tricks and napping" width="900" height="330">
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>They play together</h2>
+      <p class="lead">Every few minutes, friends meet up for a nose boop and a snuggle nap, a chase, a greeting, a parade, a bear hug, a shared pot of honey, or catching snowflakes on their tongues.</p>
+      <div class="two">
+        <img class="gif pixel" src="media/friends.gif" alt="Bear hug, sharing honey, catching snowflakes together and a cuddle nap" width="760" height="330">
+        <img class="gif pixel" src="media/mishytka.gif" alt="Mishytka waving, eating honey, catching snowflakes, rolling over and napping" width="520" height="330">
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Pick a fireplace</h2>
+      <p class="lead">Red brick, stone cottage or iron stove, with flickering fire, a warm glow and a soft crackle. Drag it anywhere you like.</p>
+      <img class="gif pixel" src="media/fireplaces.gif" alt="Red brick, stone cottage and iron stove fireplaces" width="760" height="300">
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <h2>Install in a minute</h2>
+      <p class="lead">SnowyCat is free and made for fun, so it isn't in the App Store or Microsoft Store. The very first launch needs one extra click; after that it opens like any other app.</p>
+      <div class="two">
+        <div class="os">
+          <h3>macOS</h3>
+          <div class="req">macOS 13 Ventura or later · Apple Silicon and Intel</div>
+          <ol>
+            <li>Download <a href="https://github.com/VicChorn/SnowyCat/releases/latest/download/SnowyCat-macOS.dmg"><b>SnowyCat-macOS.dmg</b></a> and open it.</li>
+            <li>Drag <b>SnowyCat</b> onto <b>Applications</b>, then open it.</li>
+            <li>The first time, macOS says it can't check the app. Click <b>Done</b>.</li>
+            <li>Open <b>System Settings → Privacy &amp; Security</b>, scroll down and click <b>Open Anyway</b> next to SnowyCat.</li>
+            <li>A snowflake appears in the menu bar. Click it for the menu and Settings.</li>
+          </ol>
+          <p class="note">On a Mac everything starts switched on: snow, the fireplace and all the pets. To remove it, choose Quit SnowyCat from the snowflake menu and drag the app to the Bin.</p>
+        </div>
+        <div class="os">
+          <h3>Windows</h3>
+          <div class="req">Windows 10 or 11 · nothing to install · beta</div>
+          <ol>
+            <li>Download <a href="https://github.com/VicChorn/SnowyCat/releases/latest/download/SnowyCat-Windows.zip"><b>SnowyCat-Windows.zip</b></a>.</li>
+            <li>Right-click it → <b>Extract All…</b> and keep the <b>SnowyCat</b> folder somewhere like Documents.</li>
+            <li>Double-click <b>SnowyCat.exe</b>.</li>
+            <li>If Windows says "Windows protected your PC", click <b>More info → Run anyway</b>.</li>
+            <li>A snowflake appears by the clock (click <kbd>^</kbd> if you can't see it). Click it for Settings, right-click for the menu.</li>
+          </ol>
+          <p class="note">On Windows only gentle snow starts switched on; turn on the fireplace and pets in Settings. To remove it, quit from the menu and delete the folder.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <img class="village" src="media/wallpaper.png" alt="An evening village in the mountains with a Christmas tree" loading="lazy">
+    <p>Made with love for winter evenings by <a href="https://github.com/VicChorn">VicChorn</a>. Pixel art, sounds and pictures are all drawn or synthesised in code.</p>
+    <p><a href="https://github.com/VicChorn/SnowyCat">Source code</a> · <a href="https://github.com/VicChorn/SnowyCat/releases">All releases</a> · <a href="https://github.com/VicChorn/SnowyCat/issues">Report a problem</a> · MIT licence</p>
+  </div>
+</footer>
+
+<script>
+  // Gentle falling snow behind the page (skipped when the visitor prefers reduced motion).
+  (function () {
+    const canvas = document.getElementById('snow');
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { canvas.remove(); return; }
+    const ctx = canvas.getContext('2d');
+    let w, h, dpr, flakes = [];
+    function resize() {
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      w = canvas.width = innerWidth * dpr; h = canvas.height = innerHeight * dpr;
+      canvas.style.width = innerWidth + 'px'; canvas.style.height = innerHeight + 'px';
+      const n = Math.round(innerWidth * innerHeight / 14000);
+      flakes = Array.from({ length: n }, () => make(Math.random() * h));
+    }
+    function make(y) {
+      const near = Math.random() < 0.35;
+      return { x: Math.random() * w, y, r: (near ? 1.8 + Math.random() * 1.6 : 0.8 + Math.random() * 1) * dpr,
+               v: (near ? 38 : 20) * dpr * (0.8 + Math.random() * 0.4), a: near ? 0.85 : 0.5,
+               s: Math.random() * 6.3, sw: (6 + Math.random() * 12) * dpr };
+    }
+    let last = performance.now();
+    function tick(now) {
+      const dt = Math.min(0.05, (now - last) / 1000); last = now;
+      ctx.clearRect(0, 0, w, h);
+      for (const f of flakes) {
+        f.y += f.v * dt; f.s += dt * 0.8;
+        if (f.y > h + 10) { Object.assign(f, make(-10)); }
+        const x = f.x + Math.sin(f.s) * f.sw;
+        ctx.globalAlpha = f.a;
+        ctx.beginPath(); ctx.arc(x, f.y, f.r, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+      }
+      requestAnimationFrame(tick);
+    }
+    addEventListener('resize', resize);
+    resize(); requestAnimationFrame(tick);
+  })();
+</script>
+</body>
+</html>

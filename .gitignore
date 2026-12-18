@@ -1,0 +1,17 @@
+# Build outputs (attach the DMG and Windows zip to releases instead of committing them)
+/build/
+/.build/
+/.swiftpm/
+/windows/out/
+/windows/obj/
+/windows/bin/
+
+# Editor and OS clutter
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/settings.json
+.idea/
+*.user
+*.suo
+.vs/

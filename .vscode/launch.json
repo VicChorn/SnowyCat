@@ -1,0 +1,24 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:SnowyCat}",
+            "name": "Debug SnowyCat",
+            "target": "SnowyCat",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug SnowyCat"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:SnowyCat}",
+            "name": "Release SnowyCat",
+            "target": "SnowyCat",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release SnowyCat"
+        }
+    ]
+}

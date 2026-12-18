@@ -1,0 +1,43 @@
+SnowyCat for Windows
+====================
+
+Cozy winter for your desktop: gentle snow that piles up on your windows and on the
+taskbar. A crackling fireplace and four pets (Mochi, Waffles, Noodle and Mishytka the bear) are waiting
+in Settings if you want them.
+
+Needs Windows 10 or Windows 11. Nothing else to install.
+
+
+Getting started
+---------------
+1. Move the SnowyCat folder somewhere it can stay, for example your Documents folder.
+2. Double-click SnowyCat.exe.
+3. The first time, Windows may say "Windows protected your PC".
+   Click "More info", then "Run anyway". (SnowyCat isn't from the Microsoft Store,
+   so Windows doesn't know it yet. This only happens once.)
+
+SnowyCat lives by the clock as a little snowflake. If you can't see it, click the
+small ^ arrow next to the clock.
+
+  - Click the snowflake for Settings.
+  - Right-click it for the menu: pause the snow, bury your desktop, shake the snow
+    off, turn on the fireplace or the pets, quit.
+
+
+Things to try
+-------------
+  - Grab a window by its title bar and shake it: the snow falls off.
+  - Close a window with snow on it and watch the snow tumble down.
+  - Turn on a pet, then click it, pick it up and drop it, or stroke it with the mouse.
+  - Drag the fireplace anywhere. Right-click it to change its style.
+
+
+Good to know
+------------
+  - Snow, pets and the fireplace don't show up in screenshots or screen sharing
+    (you can change this in Settings > General).
+  - Everything steps aside while a video or game is full screen.
+  - To start SnowyCat automatically, tick "Open SnowyCat when I sign in to Windows"
+    in Settings > General.
+  - To remove SnowyCat: quit it from the menu and delete the folder. Settings are
+    kept in %APPDATA%\SnowyCat (you can delete that folder too).

@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    SnowyCat for Windows.
+    Targets .NET Framework 4.8, which ships with Windows 10 (May 2019 Update and later) and Windows 11,
+    so the result is a single small SnowyCat.exe with nothing to install.
+    Builds on macOS too: the reference assemblies come from NuGet.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>SnowyCat</AssemblyName>
+    <RootNamespace>SnowyCat</RootNamespace>
+    <ApplicationIcon>SnowyCat.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <Version>0.7.0</Version>
+    <Product>SnowyCat</Product>
+    <Company>SnowyCat</Company>
+    <Description>Cozy winter for your desktop</Description>
+    <Copyright>Made with love</Copyright>
+    <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+  </ItemGroup>
+
+</Project>
