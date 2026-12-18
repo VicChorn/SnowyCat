@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2 (2026-12-18), Windows
+
+- Fixed: the mouse pointer could turn into a resize arrow when hovering over a pet (or the fireplace), usually right after switching a pet on in Settings. SnowyCat's windows now always show the normal arrow.
+
 ## 0.7.1 (2026-12-18), Windows
 
 - Fixed: in Settings → Pets, long descriptions covered the "Show …" checkbox (only Waffles' was visible) and were cut off. Pet cards and the header now size themselves to the text, so larger fonts and display scaling fit.

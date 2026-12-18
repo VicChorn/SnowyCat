@@ -106,6 +106,10 @@ namespace SnowyCat
         [DllImport("user32.dll")] public static extern IntPtr SetCapture(IntPtr hwnd);
         [DllImport("user32.dll")] public static extern bool ReleaseCapture();
         [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+        [DllImport("user32.dll")] public static extern IntPtr LoadCursor(IntPtr hInstance, IntPtr cursorName);
+        [DllImport("user32.dll")] public static extern IntPtr SetCursor(IntPtr hCursor);
+        public const int WM_SETCURSOR = 0x0020;
+        public static readonly IntPtr IDC_ARROW = (IntPtr)32512;
         [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
         [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr hwnd, uint cmd);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);

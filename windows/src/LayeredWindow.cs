@@ -192,12 +192,20 @@ namespace SnowyCat
             return lowest;
         }
 
+        private static readonly IntPtr arrow = Native.LoadCursor(IntPtr.Zero, Native.IDC_ARROW);
+
         protected override void WndProc(ref Message m)
         {
             switch (m.Msg)
             {
                 case Native.WM_MOUSEACTIVATE:
                     m.Result = (IntPtr)Native.MA_NOACTIVATE;
+                    return;
+                case Native.WM_SETCURSOR:
+                    // Our window class has no cursor of its own, so without this Windows keeps whatever
+                    // pointer was showing before (often a resize arrow from a nearby window edge).
+                    Native.SetCursor(arrow);
+                    m.Result = (IntPtr)1;
                     return;
                 case Native.WM_LBUTTONDOWN:
                     Native.SetCapture(Handle);
