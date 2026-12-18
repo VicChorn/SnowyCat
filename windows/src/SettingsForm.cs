@@ -78,6 +78,18 @@ namespace SnowyCat
             var shake = new Button { Text = "Shake it all off", AutoSize = true, Location = new Point(250, 60), FlatStyle = FlatStyle.System };
             shake.Click += (s, e) => overlay.ClearAllSnow();
             p.Controls.AddRange(new Control[] { logo, title, sub, pause, bury, shake });
+            // Chain everything from real sizes so bigger fonts or display scaling can't make things overlap.
+            p.Layout += (s, e) =>
+            {
+                int gap = Math.Max(6, title.Height / 4);
+                sub.Location = new Point(title.Left + 2, title.Bottom);
+                int top = Math.Max(logo.Bottom, sub.Bottom) + gap;
+                pause.Location = new Point(logo.Left, top);
+                bury.Location = new Point(pause.Right + gap, top);
+                shake.Location = new Point(bury.Right + gap, top);
+                int h = shake.Bottom + gap;
+                if (p.Height != h) p.Height = h;
+            };
             return p;
         }
 
@@ -228,13 +240,13 @@ namespace SnowyCat
             var f = Page(out var tab, "Pets");
             Heading(f, "Pets", "Little friends who live on your desktop. Click them, pick them up and drop them, or stroke them with the mouse.");
 
-            PetCard(f, Cat.Mochi, "♀ she", c => c.blackCat, (c, v) => c.blackCat = v,
+            PetCard(f, Cat.Mochi, "she", c => c.blackCat, (c, v) => c.blackCat = v,
                 "A slim black cat with warm brown eyes. Loves a good stretch and the odd burst of zoomies.");
-            PetCard(f, Cat.Waffles, "♂ he", c => c.brownCat, (c, v) => c.brownCat = v,
+            PetCard(f, Cat.Waffles, "he", c => c.brownCat, (c, v) => c.brownCat = v,
                 "A big, round brown tabby. Never far from his ball of yarn.");
-            PetCard(f, new Corgi(), "♂ he", c => c.corgi, (c, v) => c.corgi = v,
+            PetCard(f, new Corgi(), "he", c => c.corgi, (c, v) => c.corgi = v,
                 "A cheerful corgi with big ears and a fluffy bottom. Sploots, rolls over for belly rubs, play-bows and woofs.");
-            PetCard(f, new Bear(), "♂ he", c => c.bear, (c, v) => c.bear = v,
+            PetCard(f, new Bear(), "he", c => c.bear, (c, v) => c.bear = v,
                 "A round little bear in a striped scarf. Snacks on honey, waves hello, catches snowflakes on his tongue and gives the best hugs.");
 
             Heading(f, "Together");
@@ -272,13 +284,26 @@ namespace SnowyCat
                 Location = new Point(4, 4), BackColor = Color.FromArgb(222, 232, 246),
             };
             animations.Add(() => { if (pic.Visible) pic.Image = frames[animFrame % frames.Length]; });
-            var name = new Label { Text = species.Name, Font = new Font("Segoe UI", 11f, FontStyle.Bold), AutoSize = true, Location = new Point(110, 8) };
-            var pr = new Label { Text = pronoun, ForeColor = Muted, AutoSize = true, Location = new Point(112 + TextRenderer.MeasureText(species.Name, name.Font).Width, 12) };
-            var text = new Label { Text = blurb, ForeColor = Muted, AutoSize = true, MaximumSize = new Size(RowWidth - 120, 0), Location = new Point(110, 34) };
-            var cb = new CheckBox { Text = "Show " + species.Name, AutoSize = true, Location = new Point(110, 76) };
+            var name = new Label { Text = species.Name, Font = new Font("Segoe UI", 11f, FontStyle.Bold), AutoSize = true };
+            var pr = new Label { Text = pronoun, ForeColor = Muted, AutoSize = true };
+            var text = new Label { Text = blurb, ForeColor = Muted, AutoSize = true };
+            var cb = new CheckBox { Text = "Show " + species.Name, AutoSize = true };
             cb.CheckedChanged += (s, e) => { if (!refreshing) Settings.Update(c => set(c, cb.Checked)); };
             refreshers.Add(() => cb.Checked = get(Settings.C));
             card.Controls.AddRange(new Control[] { pic, name, pr, text, cb });
+            // Stack name, description and checkbox from their real sizes (fonts and display scaling vary),
+            // and grow the card to fit, so long descriptions never cover the checkbox.
+            card.Layout += (s, e) =>
+            {
+                int x = pic.Right + 10;
+                name.Location = new Point(x, 6);
+                pr.Location = new Point(name.Right + 4, name.Top + Math.Max(0, (name.Height - pr.Height) / 2));
+                text.MaximumSize = new Size(Math.Max(60, card.ClientSize.Width - x - 10), 0);
+                text.Location = new Point(x, name.Bottom + 2);
+                cb.Location = new Point(x, text.Bottom + 6);
+                int h = Math.Max(pic.Bottom + 4, cb.Bottom + 8);
+                if (card.Height != h) card.Height = h;
+            };
             f.Controls.Add(card);
         }
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1 (2026-12-18), Windows
+
+- Fixed: in Settings → Pets, long descriptions covered the "Show …" checkbox (only Waffles' was visible) and were cut off. Pet cards and the header now size themselves to the text, so larger fonts and display scaling fit.
+- Pronouns now read "she" / "he" instead of symbols that Windows drew as small emoji boxes.
+
 ## 0.7.0 (2026-12-18)
 
 - **New pet: Mishytka**, a round little teddy bear in a striped scarf (macOS and Windows).
