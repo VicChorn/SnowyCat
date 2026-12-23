@@ -65,8 +65,8 @@ namespace SnowyCat
         public static LightSpec SpecFor(Config c, double unit) => new LightSpec
         {
             Snow = SnowLook.FillColour, Style = c.lightsStyle, Place = c.lightsPlace, X = Math.Round(c.lightsX) * unit,
-            Y = (LightsArt.InSnow(c.lightsPlace) ? (c.snowOnWindows ? Math.Ceiling(c.windowSnowDepth) : 0) : Math.Round(c.lightsY)) * unit,
-            Count = (int)Math.Round(c.lightsCount), Size = Math.Round(c.lightsSize * 20) / 20 * unit,
+            Y = (LightsArt.InSnow(c.lightsPlace) ? (c.snowOnWindows ? Math.Ceiling(c.windowSnowDepth) : 0) : Math.Round(Math.Min(c.lightsY, LightsArt.Deepest(c.lightsX)))) * unit,
+            Count = LightsArt.InSnow(c.lightsPlace) ? 1 : (int)Math.Min(Math.Round(c.lightsCount), LightsArt.Most(c.lightsX, c.lightsSize)), Size = Math.Round(c.lightsSize * 20) / 20 * unit,
             Glow = c.lightsGlow, Outline = c.lightsOutline,
         };
 

@@ -5,9 +5,21 @@ extension SnowConfig {
     /// `unit`: pixels per point.
     func lightSpec(unit: Double) -> LightSpec {
         let f = snowTint.fill, snow = [f.x, f.y, f.z].reduce(0) { $0 << 8 | Int(($1 * 255).rounded()) }
-        let y = lightsPlace.inSnow ? (snowOnWindows ? windowSnowDepth.rounded(.up) : 0) : lightsY.rounded()
+        let hung = !lightsPlace.inSnow
+        let y = hung ? min(lightsY, LightPlace.deepest(lightsX)).rounded() : snowOnWindows ? windowSnowDepth.rounded(.up) : 0
+        let count = hung ? min(lightsCount.rounded(), LightPlace.most(lightsX, lightsSize)) : 1
         return LightSpec(style: lightsStyle, place: lightsPlace, x: lightsX.rounded() * unit, y: y * unit,
-                         count: Int(lightsCount.rounded()), size: (lightsSize * 20).rounded() / 20 * unit, glow: lightsGlow, outline: lightsOutline, snow: snow)
+                         count: Int(count), size: (lightsSize * 20).rounded() / 20 * unit, glow: lightsGlow, outline: lightsOutline, snow: snow)
+    }
+}
+
+extension SnowConfig {
+    /// Brings numbers from before the sliders had these limits back into them.
+    mutating func limitLights() {
+        func fit(_ v: Double, _ r: ClosedRange<Double>) -> Double { min(max(v, r.lowerBound), r.upperBound) }
+        let l = lightsPlace.limits
+        (lightsX, lightsY) = (fit(lightsX, l.x), fit(lightsY, l.y))
+        (lightsCount, lightsSize) = (fit(lightsCount, l.count), fit(lightsSize, l.size))
     }
 }
 

@@ -40,8 +40,19 @@ enum LightPlace: String, Codable, CaseIterable, Identifiable {
         case .hang, .sides: return (200, 36, 7, 2)
         }
     }
-    /// How deep the swags can go. The row stays shallow, so it never reaches the tab names.
-    var deepest: Double { self == .row ? 12 : 90 }
+    /// How far each slider goes, so that every look stays a garland. The row stays shallow, so it never reaches the tab names.
+    var limits: (x: ClosedRange<Double>, y: ClosedRange<Double>, count: ClosedRange<Double>, size: ClosedRange<Double>) {
+        switch self {
+        case .tuck, .dots, .corner: return (25...200, 0...12, 1...12, 0.75...1.75)
+        case .row: return (96...240, 0...12, 1...8, 1...2)
+        case .above: return (100...420, 0...40, 1...12, 1...3)
+        case .hang, .sides: return (100...420, 0...60, 1...12, 1...3)
+        }
+    }
+    /// The most lights on a swag `x` wide that still leaves a gap between them, whatever their shape.
+    static func most(_ x: Double, _ size: Double) -> Double { max(1, (x / (12 * size)).rounded(.down)) }
+    /// The deepest a swag `x` wide can hang and still look like one.
+    static func deepest(_ x: Double) -> Double { x * 0.4 }
     /// These sit in the snow on top of the window (or on its bare edge) and cover nothing inside it.
     var inSnow: Bool { self == .tuck || self == .dots || self == .corner }
 }
@@ -196,15 +207,15 @@ final class LightsArt {
     func strips(width: Double, height: Double) -> [LightStrip] {
         let s = spec
         if s.place.inSnow { return [snowStrip(width: width)] }
-        let n = max(1, s.count)
         let side = Int(reach.rounded(.up)) + 2
         let above = s.place == .above
-        let sag = min(s.y, height * 0.5, s.place.deepest * unit)
+        let sag = min(s.y, height * 0.5)
         // Strung above: the lowest lights rest on the window's top edge, so nothing inside is covered.
         let base = above ? -tallest : 0
         let top = Int((base - (above ? sag : 0) + tallest / 2 - reach).rounded(.down)) - 2
         let bottom = Int((base + (above ? 0 : sag) + tallest / 2 + reach).rounded(.up)) + 2
         let len = width - 8 * unit, swags = max(1, Int((len / s.x).rounded())), swag = len / Double(swags)
+        let n = max(1, min(s.count, Int(swag / (9 * s.size))))     // a small window squeezes its swags: never let the lights touch
         func at(_ k: Int, _ u: Double) -> (Double, Double) {
             let b = 4 * u * (1 - u)
             return (4 * unit + (Double(k) + u) * swag, base + (above ? -sag * (1 - b) : sag * b))

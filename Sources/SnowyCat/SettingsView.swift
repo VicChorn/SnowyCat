@@ -235,15 +235,16 @@ struct SettingsView: View {
             ToggleRow(title: "Glow", isOn: $store.config.lightsGlow)
             ToggleRow(title: "Dark outline", isOn: $store.config.lightsOutline)
             choices("Blinking", LightBlink.allCases, \.title, $store.config.lightsBlink)
-            if !store.config.lightsPlace.inSnow {
-            SliderRow(title: "Width of each swag (X)", value: $store.config.lightsX, range: 60...420, low: "Narrow", high: "Wide")
-            SliderRow(title: store.config.lightsPlace == .above ? "How high they rise (Y)" : "How low they hang (Y)",
-                      value: $store.config.lightsY, range: 0...store.config.lightsPlace.deepest, low: "Straight", high: "Deep")
-            SliderRow(title: "Lights on each swag", value: $store.config.lightsCount, range: 1...24, low: "Few", high: "Many")
-            } else if store.config.lightsPlace != .corner {
-                SliderRow(title: "Space between lights", value: $store.config.lightsX, range: 16...200, low: "Close", high: "Far")
+            let place = store.config.lightsPlace, limits = place.limits
+            if !place.inSnow {
+            SliderRow(title: "Width of each swag (X)", value: $store.config.lightsX, range: limits.x, low: "Narrow", high: "Wide")
+            SliderRow(title: place == .above ? "How high they rise (Y)" : "How low they hang (Y)",
+                      value: $store.config.lightsY, range: 0...min(limits.y.upperBound, LightPlace.deepest(store.config.lightsX)), low: "Straight", high: "Deep")
+            SliderRow(title: "Lights on each swag", value: $store.config.lightsCount, range: 1...max(2, min(limits.count.upperBound, LightPlace.most(store.config.lightsX, store.config.lightsSize))), low: "Few", high: "Many")
+            } else if place != .corner {
+                SliderRow(title: "Space between lights", value: $store.config.lightsX, range: limits.x, low: "Close", high: "Far")
             }
-            SliderRow(title: "Light size", value: $store.config.lightsSize, range: store.config.lightsPlace.inSnow ? 0.75...1.75 : 1...4, low: "Tiny", high: "Big")
+            SliderRow(title: "Light size", value: $store.config.lightsSize, range: limits.size, low: "Tiny", high: "Big")
             HStack {
                 Button("Back to the original look") {
                     let d = SnowConfig()

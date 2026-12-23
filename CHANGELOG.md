@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.1 (2026-12-23)
+
+- **Fixed: lights could pile up into a solid wall of bulbs.** With "Hanging swags" and the width slider at "Narrow", hundreds of lights were drawn on top of each other. Every look now has its own sensible slider range, and there is always a gap between the lights. Settings outside the new ranges are corrected when SnowyCat starts.
+- Windows: the Lights page only shows the sliders that do something for the look you picked.
+
 ## 0.8.0 (2026-12-23)
 
 - **New: Christmas tree.**

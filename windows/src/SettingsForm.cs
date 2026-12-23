@@ -141,13 +141,18 @@ namespace SnowyCat
         }
 
         private void Slider(FlowLayoutPanel f, string title, double min, double max, Func<Config, double> get,
-                            Action<Config, double> set, string low, string high)
+                            Action<Config, double> set, string low, string high) =>
+            Slider(f, c => title, c => (min, max), get, set, low, high, null);
+
+        /// `limits`, `title` and `show` may depend on the other settings.
+        private void Slider(FlowLayoutPanel f, Func<Config, string> title, Func<Config, (double min, double max)> limits, Func<Config, double> get,
+                            Action<Config, double> set, string low, string high, Func<Config, bool> show)
         {
             var p = new TableLayoutPanel { ColumnCount = 3, RowCount = 2, AutoSize = true, Margin = new Padding(0, 6, 0, 2), Width = RowWidth };
             p.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80));
             p.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, RowWidth - 160));
             p.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 80));
-            var label = new Label { Text = title, AutoSize = true, Margin = new Padding(0, 0, 0, 0) };
+            var label = new Label { Text = title(Settings.C), AutoSize = true, Margin = new Padding(0, 0, 0, 0) };
             p.Controls.Add(label, 0, 0);
             p.SetColumnSpan(label, 3);
             var lo = new Label { Text = low, ForeColor = Muted, AutoSize = true, Anchor = AnchorStyles.Right, Margin = new Padding(0, 8, 4, 0) };
@@ -156,10 +161,18 @@ namespace SnowyCat
             tb.ValueChanged += (s, e) =>
             {
                 if (refreshing) return;
+                var (min, max) = limits(Settings.C);
                 double v = min + (max - min) * tb.Value / 100.0;
                 Settings.Update(c => set(c, v));
             };
-            refreshers.Add(() => tb.Value = U.Clamp((int)Math.Round((get(Settings.C) - min) / (max - min) * 100), 0, 100));
+            refreshers.Add(() =>
+            {
+                var c = Settings.C;
+                var (min, max) = limits(c);
+                tb.Value = U.Clamp((int)Math.Round((get(c) - min) / (max - min) * 100), 0, 100);
+                label.Text = title(c);
+                if (show != null) p.Visible = show(c);
+            });
             p.Controls.Add(lo, 0, 1);
             p.Controls.Add(tb, 1, 1);
             p.Controls.Add(hi, 2, 1);
@@ -331,10 +344,14 @@ namespace SnowyCat
             Check(f, "Glow", c => c.lightsGlow, (c, v) => c.lightsGlow = v);
             Check(f, "Dark outline", c => c.lightsOutline, (c, v) => c.lightsOutline = v);
             Choice(f, "Blinking", LightsArt.Title, c => c.lightsBlink, (c, v) => c.lightsBlink = v);
-            Slider(f, "Width of each swag, or space between lights in the snow (X)", 16, 420, c => c.lightsX, (c, v) => c.lightsX = v, "Narrow", "Wide");
-            Slider(f, "How low they hang, or how high they rise (Y; not for lights in the snow)", 0, 90, c => c.lightsY, (c, v) => c.lightsY = v, "Straight", "Deep");
-            Slider(f, "Lights on each swag", 1, 24, c => c.lightsCount, (c, v) => c.lightsCount = v, "Few", "Many");
-            Slider(f, "Light size", 0.75, 4, c => c.lightsSize, (c, v) => c.lightsSize = v, "Tiny", "Big");
+            bool Hung(Config c) => !LightsArt.InSnow(c.lightsPlace);
+            Slider(f, c => Hung(c) ? "Width of each swag (X)" : "Space between lights", c => LightsArt.LimitX(c.lightsPlace),
+                   c => c.lightsX, (c, v) => c.lightsX = v, "Narrow", "Wide", c => c.lightsPlace != LightPlace.Corner);
+            Slider(f, c => c.lightsPlace == LightPlace.Above ? "How high they rise (Y)" : "How low they hang (Y)",
+                   c => (0, Math.Min(LightsArt.LimitY(c.lightsPlace).max, LightsArt.Deepest(c.lightsX))), c => c.lightsY, (c, v) => c.lightsY = v, "Straight", "Deep", Hung);
+            Slider(f, c => "Lights on each swag", c => (1, Math.Max(2, Math.Min(LightsArt.LimitCount(c.lightsPlace).max, LightsArt.Most(c.lightsX, c.lightsSize)))),
+                   c => c.lightsCount, (c, v) => c.lightsCount = v, "Few", "Many", Hung);
+            Slider(f, c => "Light size", c => LightsArt.LimitSize(c.lightsPlace), c => c.lightsSize, (c, v) => c.lightsSize = v, "Tiny", "Big", c => true);
             ActionButton(f, "Back to the original look", () => Settings.Update(c =>
             {
                 var d = new Config();

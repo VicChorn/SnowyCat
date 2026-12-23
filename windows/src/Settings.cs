@@ -167,6 +167,12 @@ namespace SnowyCat
             catch { }
             // The drift used to be 34 points by default, which was too much: bring untouched settings along.
             if (c.groundDepth == 34) c.groundDepth = new Config().groundDepth;
+            // Bring numbers from before the lights' sliders had limits back into them.
+            double Fit(double v, (double min, double max) r) => U.Clamp(v, r.min, r.max);
+            c.lightsX = Fit(c.lightsX, LightsArt.LimitX(c.lightsPlace));
+            c.lightsY = Fit(c.lightsY, LightsArt.LimitY(c.lightsPlace));
+            c.lightsCount = Fit(c.lightsCount, LightsArt.LimitCount(c.lightsPlace));
+            c.lightsSize = Fit(c.lightsSize, LightsArt.LimitSize(c.lightsPlace));
             return c;
         }
 

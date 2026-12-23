@@ -48,6 +48,15 @@ namespace SnowyCat
         /// What suits each place: swag width, depth, lights on each, light size.
         public static (double x, double y, double count, double size) Suits(LightPlace p) =>
             p == LightPlace.Dots ? (30, 3, 1, 1.1) : InSnow(p) ? (64, 3, 1, 1.1) : p == LightPlace.Row ? (144, 3, 4, 1.25) : p == LightPlace.Above ? (150, 12, 5, 1.75) : (200.0, 36.0, 7.0, 2.0);
+        /// How far each slider goes, so that every look stays a garland. The row stays shallow, so it never reaches the tab names.
+        public static (double min, double max) LimitX(LightPlace p) => InSnow(p) ? (25, 200) : p == LightPlace.Row ? (96, 240) : (100.0, 420.0);
+        public static (double min, double max) LimitY(LightPlace p) => (0, InSnow(p) || p == LightPlace.Row ? 12 : p == LightPlace.Above ? 40 : 60);
+        public static (double min, double max) LimitCount(LightPlace p) => (1, p == LightPlace.Row ? 8 : 12);
+        public static (double min, double max) LimitSize(LightPlace p) => InSnow(p) ? (0.75, 1.75) : p == LightPlace.Row ? (1, 2) : (1.0, 3.0);
+        /// The most lights on a swag `x` wide that still leaves a gap between them, whatever their shape.
+        public static double Most(double x, double size) => Math.Max(1, Math.Floor(x / (12 * size)));
+        /// The deepest a swag `x` wide can hang and still look like one.
+        public static double Deepest(double x) => x * 0.4;
         public static string Title(LightBlink b) =>
             b == LightBlink.Twinkle ? "Gentle twinkle" : b == LightBlink.Chase ? "Running along" : b == LightBlink.Turns ? "Taking turns" : "Always on";
         /// Seconds between looks at the bulbs (0: never).
@@ -150,10 +159,9 @@ namespace SnowyCat
         {
             var s = Spec;
             if (InSnow(s.Place)) return new List<LightStrip> { SnowStrip(width) };
-            int n = Math.Max(1, s.Count);
             int side = (int)Math.Ceiling(reach) + 2;
             bool above = s.Place == LightPlace.Above;
-            double sag = Math.Min(Math.Min(s.Y, height * 0.5), (s.Place == LightPlace.Row ? 12 : 90) * Unit);
+            double sag = Math.Min(s.Y, height * 0.5);
             // Strung above: the lowest lights rest on the window's top edge, so nothing inside is covered.
             double bas = above ? -tallest : 0;
             int top = (int)Math.Floor(bas - (above ? sag : 0) + tallest / 2 - reach) - 2;
@@ -161,6 +169,7 @@ namespace SnowyCat
             double len = width - 8 * Unit;
             int swags = Math.Max(1, (int)Math.Round(len / s.X, MidpointRounding.AwayFromZero));
             double swag = len / swags;
+            int n = Math.Max(1, Math.Min(s.Count, (int)(swag / (9 * s.Size))));     // a small window squeezes its swags: never let the lights touch
             (double, double) At(int k, double u)
             {
                 double b = 4 * u * (1 - u);

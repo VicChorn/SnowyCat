@@ -115,8 +115,9 @@ final class AppSettings: ObservableObject {
         if (merged["groundDepth"] as? Double) == 34 { merged["groundDepth"] = defaults.groundDepth }
         guard
             let data = try? JSONSerialization.data(withJSONObject: merged),
-            let config = try? JSONDecoder().decode(SnowConfig.self, from: data)
+            var config = try? JSONDecoder().decode(SnowConfig.self, from: data)
         else { return defaults }
+        config.limitLights()
         return config
     }
 
