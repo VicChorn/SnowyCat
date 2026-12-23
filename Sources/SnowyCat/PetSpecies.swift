@@ -13,6 +13,9 @@ enum PetAction: String, CaseIterable {
     case nibble, startle            // playful nibbles (and the surprised reaction)
     case honey, wave, lookUp        // bear: honey pot, waving, catching snowflakes
     case hug, offer                 // bear: hugging a friend, holding out the honey pot
+    case knead, nuzzle, belly       // while stroked: making biscuits, leaning into your hand, tummy up
+    case glass                      // up on the back legs, front paws pressed against the screen
+    case push                       // up on the back legs, leaning into a window's edge
 }
 
 /// Small per-frame tweaks layered on top of an animation.
@@ -36,10 +39,14 @@ protocol PetSpecies {
     var sizeFactor: Double { get }
     /// Column of the nose in side views facing right (used to line up nose boops and toys).
     var noseColumn: Int { get }
+    /// Column the front paws reach when pushing a window.
+    var pushColumn: Int { get }
     var palette: [Character: UInt32] { get }
     var animations: [PetAction: PetAnimation] { get }
     /// Things this pet likes to do on its own, beyond sitting, walking and napping.
     var tricks: Set<PetAction> { get }
+    /// What this pet does while you stroke it; the controller switches between them.
+    var petting: [PetAction] { get }
     var walkSpeed: Double { get }            // points per second
     /// Side views (walk, run, sleep, stretch, crouch, swat, stand) are drawn facing right;
     /// the controller mirrors them.
@@ -49,7 +56,7 @@ protocol PetSpecies {
 
 extension PetAction {
     /// Drawn in profile (and mirrored when facing left).
-    var isSideView: Bool { [.walk, .run, .sleep, .stretch, .crouch, .swat, .stand, .bow, .sploot, .roll, .nibble, .startle, .hug, .offer].contains(self) }
+    var isSideView: Bool { [.walk, .run, .sleep, .stretch, .crouch, .swat, .stand, .bow, .sploot, .roll, .nibble, .startle, .hug, .offer, .belly, .push].contains(self) }
 }
 
 /// Sound settings for a species' synthesised voice.
@@ -94,7 +101,7 @@ struct Cat: PetSpecies {
             "h": 0xff6f9f, "z": 0xe8f0ff,                               // particles: hearts, z's/notes
         ]),
         voice: PetVoice(meowPitch: 720, meowLength: 0.42, purrRate: 24),
-        sizeFactor: 1, tricks: [.stretch, .run], walkSpeed: 46
+        sizeFactor: 1, tricks: [.stretch, .run, .glass], walkSpeed: 46
     )
 
     /// Tory: a bigger, rounder brown tabby with green eyes and a blue collar. Loves his yarn ball.
@@ -110,11 +117,13 @@ struct Cat: PetSpecies {
             "h": 0xff6f9f, "z": 0xe8f0ff,
         ], stripes: true, cream: true, chub: 1.16),
         voice: PetVoice(meowPitch: 540, meowLength: 0.5, purrRate: 22),
-        sizeFactor: 1.18, tricks: [.crouch], walkSpeed: 38
+        sizeFactor: 1.18, tricks: [.crouch, .glass], walkSpeed: 38
     )
 
+    let petting: [PetAction] = [.purr, .knead, .nuzzle, .belly]
     let canvasSize = (w: 36, h: 44)
     let noseColumn = 34
+    let pushColumn = 35
     var palette: [Character: UInt32] { look.palette }
 
     let animations: [PetAction: PetAnimation] = [
@@ -132,6 +141,11 @@ struct Cat: PetSpecies {
         .stand: PetAnimation(frames: 2, fps: 1.2),
         .nibble: PetAnimation(frames: 2, fps: 5),
         .startle: PetAnimation(frames: 2, fps: 6),
+        .knead: PetAnimation(frames: 2, fps: 2.4),
+        .nuzzle: PetAnimation(frames: 4, fps: 2.5),
+        .belly: PetAnimation(frames: 2, fps: 2.2),
+        .glass: PetAnimation(frames: 4, fps: 1.8),
+        .push: PetAnimation(frames: 2, fps: 2),
     ]
 
     private static let fur: Set<Character> = ["B", "H", "D", "I"]
@@ -163,6 +177,18 @@ struct Cat: PetSpecies {
         case .wave, .hug: return standing(tailUp: f % 2 == 1)
         case .honey, .offer: return nibbling(chomp: f % 2 == 1)
         case .lookUp: return sitting(tail: 2, eyes: .happy, mouth: .open, ear: false)
+        case .knead: return kneading(f % 2 == 1)
+        case .nuzzle:
+            return sitting(tail: [0, 1, 2, 1][f % 4], eyes: .happy, mouth: .smile, ear: false, blushMore: true)
+                .leaning([-1, 0, 1, 0][f % 4], top: 10, neck: 30)
+        case .belly: return bellyUp(f % 2 == 1)
+        case .push: return pushing(f % 2 == 1)
+        case .glass:      // peeking out at you, patting the screen
+            var g = held(swing: 0, scared: false, happy: f % 4 == 3)
+            let (l, r) = [(0.0, 0.0), (2.5, 0), (0, 2.5), (0.0, 0.0)][f % 4]
+            g.screenPaw(at: (6.5, 30.5 - l), from: (12, 34.5), fur: "B", paw: "B", pad: "I")
+            g.screenPaw(at: (29.5, 30.5 - r), from: (24, 34.5), fur: "B", paw: "B", pad: "I")
+            return g
         }
     }
 
@@ -263,7 +289,53 @@ struct Cat: PetSpecies {
         return g
     }
 
-    private func held(swing: Int, scared: Bool) -> PixelGrid {
+    /// Making biscuits: the front paws press down one after the other.
+    private func kneading(_ alt: Bool) -> PixelGrid {
+        var g = sitting(tail: alt ? 1 : 0, eyes: .happy, mouth: .smile, ear: false, blushMore: true)
+        for (x, up) in [(13.5, alt), (22.5, !alt)] {
+            let y = up ? 36.0 : 40.0
+            g.stroke([(x, y - 1.5), (x, y)], radius: 3.3, "K")
+            g.stroke([(x, y - 1.5), (x, y)], radius: 2.3, "B")
+            g[Int(x) - 1, Int(y) + 1] = "K"; g[Int(x) + 1, Int(y) + 1] = "K"       // toes
+            g[Int(x) - 1, Int(y) - 3] = "H"
+        }
+        return g
+    }
+
+    /// Flopped over with the tummy up and the paws in the air (facing right).
+    private func bellyUp(_ alt: Bool) -> PixelGrid {
+        var g = PixelGrid(w: canvasSize.w, h: canvasSize.h)
+        let w = alt ? 1.0 : 0, ch = look.chub
+        g.stroke([(6, 41), (3, 40), (1.8, alt ? 35.5 : 36.5)], radius: 1.2 * ch, "B")      // tail
+        g.ellipse(14.5, 38.4, 10.5, 4.6 * ch, "B", clipBottom: 42)
+        for (x, top) in [(7.0, 30.0), (11.0, 29.0), (17.0, 28.6), (21.0, 29.6)] {
+            g.stroke([(x, 36), (x + (x < 14 ? w : -w), top + (alt ? 0.8 : 0))], radius: 1.3, "B")
+        }
+        g.triangle((28, 31.6), (34.8, 28.6), (32, 36.4), "B")                              // ears
+        g.triangle((31.6, 36.4), (35, 42.8), (27, 42), "B")
+        head(&g, 26, 36.4, 6.6, 5.6)
+        g.outline(Self.fur)
+        g.triangle((31.6, 32), (33.8, 30.2), (32.8, 34), "I")
+        g.triangle((32.6, 38), (33.8, 41.4), (30.6, 41.4), "I")
+        g.paintEllipse(14.5, 36.6, 7.6, 2.6 * ch, "L", onlyOver: Self.coat)                // tummy
+        for (x, top) in [(7.0, 30.0), (11.0, 29.0), (17.0, 28.6), (21.0, 29.6)] {
+            g.paint(Int(x + (x < 14 ? w : -w)), Int(top + (alt ? 0.8 : 0)), "I", onlyOver: Self.coat)   // paw pads
+        }
+        if look.stripes {
+            for x in [8, 12, 16] { for y in 40...41 { g.paint(x, y, "D", onlyOver: ["B", "H"]) } }
+            for x in [25, 27] { g.paint(x, 40, "D", onlyOver: ["B", "H"]); g.paint(x, 41, "D", onlyOver: ["B", "H"]) }
+        }
+        if look.cream { g.paintEllipse(26, 33.4, 2.8, 1.6, "L", onlyOver: Self.coat) }
+        for y in 34...39 { g.paint(19, y, "R", onlyOver: ["B", "H", "L", "D"]) }           // collar
+        g.stamp(["K..K", ".KK."], at: 21, 36)                                             // happy eyes, upside down
+        g.stamp(["K..K", ".KK."], at: 27, 36)
+        g[25, 34] = "N"; g[26, 34] = "N"
+        g[24, 33] = "K"; g[25, 32] = "K"; g[26, 32] = "K"; g[27, 33] = "K"
+        g[21, 34] = "C"; g[30, 34] = "C"
+        return g
+    }
+
+    private func held(swing: Int, scared: Bool, happy: Bool = false) -> PixelGrid {
         var g = PixelGrid(w: canvasSize.w, h: canvasSize.h)
         let s = Double(swing) * 0.6, ch = look.chub
         g.stroke([(14.5, 37), (14 - s, 42.6)], radius: 1.4, "B")        // dangling legs
@@ -282,8 +354,8 @@ struct Cat: PetSpecies {
             g.paintEllipse(18, 35, 3.8 * ch, 4.5, "L", onlyOver: Self.coat)
             g.paintEllipse(18, 26.2, 3.6, 2.1, "L", onlyOver: Self.coat.union(["D"]))
         }
-        eye(&g, x: 11, y: 19, scared ? .wide : .open)
-        eye(&g, x: 20, y: 19, scared ? .wide : .open)
+        eye(&g, x: 11, y: 19, scared ? .wide : (happy ? .happy : .open))
+        eye(&g, x: 20, y: 19, scared ? .wide : (happy ? .happy : .open))
         g[10, 25] = "C"; g[11, 25] = "C"; g[24, 25] = "C"; g[25, 25] = "C"
         g[17, 25] = "N"; g[18, 25] = "N"
         mouth(&g, cx: 17, y: 26, scared ? .o : .smile)
@@ -448,6 +520,18 @@ struct Cat: PetSpecies {
     }
 
     /// Surprised: eyes wide, ears flat, back up, tail puffed like a bottle brush.
+    /// Up on the back legs, both front paws on the window: getting ready, then a big push.
+    private func pushing(_ effort: Bool) -> PixelGrid {
+        let d = effort ? 1.5 : 0
+        return side(
+            farLegs: [((18 + d, 30), (33.4, 27)), ((11, 38), (effort ? 9 : 13, 42.4))],
+            nearLegs: [((17 + d, 32), (33.6, 32)), ((9, 38), (effort ? 4.5 : 8, 42.4))],
+            body: (13.5 + d, 32, 6.2, 7.2),
+            rump: (10 + d * 0.5, 36.6, 4.8),
+            tail: effort ? [(6, 38), (2.5, 35), (2.4, 30)] : [(6, 38), (2.6, 37), (1.6, 33.5)],
+            headAt: (20.5 + d, 20 + d * 0.5), eyes: effort ? .closed : .happy, earsBack: effort)
+    }
+
     private func startled(_ alt: Bool) -> PixelGrid {
         side(
             farLegs: [((10, 34), (9, 42.4)), ((21, 34), (22, 42.4))],

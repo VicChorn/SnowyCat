@@ -38,6 +38,8 @@ namespace SnowyCat
             var tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(14, 5) };
             tabs.TabPages.Add(SnowTab());
             tabs.TabPages.Add(FireplaceTab());
+            tabs.TabPages.Add(TreeTab());
+            tabs.TabPages.Add(LightsTab());
             tabs.TabPages.Add(PetsTab());
             tabs.TabPages.Add(GeneralTab());
             Controls.Add(tabs);
@@ -181,18 +183,23 @@ namespace SnowyCat
             Check(f, "Let it snow", c => c.fallingSnow, (c, v) => c.fallingSnow = v);
             Slider(f, "Snowfall", 0, 1, c => c.intensity, (c, v) => c.intensity = v, "Light", "Blizzard");
             Slider(f, "Flake size", 0, 1, c => c.flakeSize, (c, v) => c.flakeSize = v, "Tiny", "Big");
+            Choice(f, "How flakes look", SnowLook.Title, c => c.flakeLook, (c, v) => c.flakeLook = v);
+            Slider(f, "How well flakes show on white", 0.1, 1, c => c.flakeStrength, (c, v) => c.flakeStrength = v, "Faint", "Clear");
             Slider(f, "Wind", -1, 1, c => c.wind, (c, v) => c.wind = v, "← Left", "Right →");
 
             Heading(f, "Snow on windows", "Piles up on top of your windows. Shake one to knock it off.");
             Check(f, "Snow on windows", c => c.snowOnWindows, (c, v) => c.snowOnWindows = v);
-            Slider(f, "Snow depth on windows", 6, 30, c => c.windowSnowDepth, (c, v) => c.windowSnowDepth = v, "Thin", "Thick");
+            Slider(f, "Snow height on windows", 2, 30, c => c.windowSnowDepth, (c, v) => c.windowSnowDepth = v, "Thin", "Thick");
             Slider(f, "How fast snow piles up", 0, 1, c => c.accumulation, (c, v) => c.accumulation = v, "Slowly", "Quickly");
+            Choice(f, "Colour of settled snow", SnowLook.Title, c => c.snowTint, (c, v) => c.snowTint = v);
+            Choice(f, "Edge of settled snow", SnowLook.Title, c => c.snowEdge, (c, v) => c.snowEdge = v);
             Check(f, "Shake windows to knock snow off", c => c.shakeToKnockOff, (c, v) => c.shakeToKnockOff = v,
                   "Grab a window by its title bar and shake it left and right.");
+            Choice(f, "How it falls", Shake.Title, c => c.shakeStyle, (c, v) => c.shakeStyle = v);
 
             Heading(f, "Snowdrift", "A soft snowdrift along the bottom of each screen, on top of the taskbar.");
             Check(f, "Snowdrift", c => c.snowOnGround, (c, v) => c.snowOnGround = v);
-            Slider(f, "Snowdrift height", 12, 80, c => c.groundDepth, (c, v) => c.groundDepth = v, "Low", "High");
+            Slider(f, "Snow height along the bottom", 4, 80, c => c.groundDepth, (c, v) => c.groundDepth = v, "Low", "High");
             return tab;
         }
 
@@ -235,6 +242,147 @@ namespace SnowyCat
             return tab;
         }
 
+        private TabPage TreeTab()
+        {
+            var f = Page(out var tab, "Tree");
+            Heading(f, "Christmas tree", "A twinkling pixel tree. Snow settles on its branches while it snows: drag it quickly left and right to shake it off. Right-click it for options.");
+            Check(f, "Show Christmas tree", c => c.christmasTree, (c, v) => c.christmasTree = v);
+
+            var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0, 8, 0, 4) };
+            foreach (TreeStyle style in Enum.GetValues(typeof(TreeStyle)))
+            {
+                var st = style;
+                var frames = Enumerable.Range(0, TreeArt.LightFrames).Select(i => TreeArt.Staged(st, i, 8).ToBitmap(TreeArt.Palette(st), 2)).ToArray();
+                var card = new Panel { Size = new Size(150, 150), Margin = new Padding(0, 0, 10, 0), Cursor = Cursors.Hand };
+                var pic = new PictureBox
+                {
+                    Image = frames[0], SizeMode = PictureBoxSizeMode.CenterImage, Size = new Size(146, 112),
+                    Location = new Point(2, 2), BackColor = Color.FromArgb(40, 44, 58),
+                };
+                var radio = new RadioButton { Text = TreeArt.Title(st), AutoSize = true, Location = new Point(4, 120) };
+                radio.CheckedChanged += (s, e) => { if (!refreshing && radio.Checked) Settings.Update(c => c.treeStyle = st); };
+                pic.Click += (s, e) => radio.Checked = true;
+                refreshers.Add(() => radio.Checked = Settings.C.treeStyle == st);
+                animations.Add(() => { if (pic.Visible) pic.Image = frames[animFrame % frames.Length]; });
+                card.Controls.Add(pic);
+                card.Controls.Add(radio);
+                row.Controls.Add(card);
+            }
+            f.Controls.Add(row);
+
+            Slider(f, "Size", 3, 7, c => c.treeSize, (c, v) => c.treeSize = v, "Small", "Big");
+            Check(f, "Keep in front of windows", c => c.treeOnTop, (c, v) => c.treeOnTop = v,
+                  "Off: it stands on the desktop, behind your windows.");
+            ActionButton(f, "Move it back to the corner", () => overlay.Tree.ResetPosition());
+            return tab;
+        }
+
+        /// A row of buttons to pick one value of an enum.
+        private void Choice<T>(FlowLayoutPanel f, string title, Func<T, string> name, Func<Config, T> get, Action<Config, T> set) where T : struct
+        {
+            f.Controls.Add(new Label { Text = title, AutoSize = true, Margin = new Padding(0, 8, 0, 0) });
+            var row = new FlowLayoutPanel { AutoSize = true, MaximumSize = new Size(RowWidth, 0), Margin = new Padding(0, 2, 0, 4) };
+            foreach (T value in Enum.GetValues(typeof(T)))
+            {
+                var v = value;
+                var radio = new RadioButton { Text = name(v), AutoSize = true, Margin = new Padding(0, 2, 12, 2) };
+                radio.CheckedChanged += (s, e) => { if (!refreshing && radio.Checked) Settings.Update(c => set(c, v)); };
+                refreshers.Add(() => radio.Checked = get(Settings.C).Equals(v));
+                row.Controls.Add(radio);
+            }
+            f.Controls.Add(row);
+        }
+
+        private TabPage LightsTab()
+        {
+            var f = Page(out var tab, "Lights");
+            Heading(f, "Christmas lights", "Garlands on your windows. They swing when you drag a window, and clicks go straight through them.");
+            Check(f, "Lights on windows", c => c.windowLights, (c, v) => c.windowLights = v);
+            Check(f, "One string for the whole screen", c => c.lightsString, (c, v) => c.lightsString = v, "In the snow along the bottom. Works with or without lights on windows.");
+
+            var pic = new PictureBox { Size = new Size(RowWidth, 170), Margin = new Padding(0, 8, 0, 6) };
+            int shown = -1;
+            string look = "";
+            LightsArt art = null;
+            Action draw = () =>
+            {
+                var c = Settings.C;
+                string now = c.lightsStyle + "," + c.lightsPlace + "," + c.lightsBlink + "," + c.lightsX + "," + c.lightsY + "," + c.lightsCount + "," + c.lightsSize + "," + c.lightsGlow + "," + c.lightsOutline + "," + c.windowSnowDepth + "," + c.snowOnWindows + "," + c.snowTint;
+                if (now != look) { look = now; art = new LightsArt(LightsController.SpecFor(c, 1), 1); }
+                else if (c.lightsBlink == LightBlink.Steady || shown == animFrame) return;
+                shown = animFrame;
+                var old = pic.Image;
+                pic.Image = LightsPicture(art, c.lightsBlink, pic.Width, pic.Height);
+                old?.Dispose();
+            };
+            refreshers.Add(draw);
+            animations.Add(() => { if (pic.Visible) draw(); });
+            f.Controls.Add(pic);
+
+            Choice(f, "Lights", LightsArt.Title, c => c.lightsStyle, (c, v) => c.lightsStyle = v);
+            Choice(f, "Where", LightsArt.Title, c => c.lightsPlace, (c, v) =>
+            {
+                c.lightsPlace = v;                      // each place starts from numbers that suit it
+                (c.lightsX, c.lightsY, c.lightsCount, c.lightsSize) = LightsArt.Suits(v);
+            });
+            Check(f, "Only on the window you're using", c => c.lightsActiveOnly, (c, v) => c.lightsActiveOnly = v,
+                  "When you switch windows, the lights fade out on one and in on the other.");
+            Check(f, "Fade when the pointer is near", c => c.lightsFade, (c, v) => c.lightsFade = v, "So tabs and titles stay easy to read and click.");
+            Check(f, "Glow", c => c.lightsGlow, (c, v) => c.lightsGlow = v);
+            Check(f, "Dark outline", c => c.lightsOutline, (c, v) => c.lightsOutline = v);
+            Choice(f, "Blinking", LightsArt.Title, c => c.lightsBlink, (c, v) => c.lightsBlink = v);
+            Slider(f, "Width of each swag, or space between lights in the snow (X)", 16, 420, c => c.lightsX, (c, v) => c.lightsX = v, "Narrow", "Wide");
+            Slider(f, "How low they hang, or how high they rise (Y; not for lights in the snow)", 0, 90, c => c.lightsY, (c, v) => c.lightsY = v, "Straight", "Deep");
+            Slider(f, "Lights on each swag", 1, 24, c => c.lightsCount, (c, v) => c.lightsCount = v, "Few", "Many");
+            Slider(f, "Light size", 0.75, 4, c => c.lightsSize, (c, v) => c.lightsSize = v, "Tiny", "Big");
+            ActionButton(f, "Back to the original look", () => Settings.Update(c =>
+            {
+                var d = new Config();
+                c.lightsStyle = d.lightsStyle; c.lightsPlace = d.lightsPlace; c.lightsBlink = d.lightsBlink;
+                c.lightsX = d.lightsX; c.lightsY = d.lightsY; c.lightsCount = d.lightsCount; c.lightsSize = d.lightsSize;
+                c.lightsGlow = d.lightsGlow; c.lightsOutline = d.lightsOutline; c.lightsFade = d.lightsFade; c.lightsActiveOnly = d.lightsActiveOnly;
+            }));
+            return tab;
+        }
+
+        /// The lights on a pretend window.
+        private static Bitmap LightsPicture(LightsArt art, LightBlink blink, int width, int height)
+        {
+            var bmp = new Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.Clear(Color.FromArgb(51, 92, 97));
+                var w = new Rectangle(28, 56, width - 56, height);
+                using (var b = new SolidBrush(Color.FromArgb(34, 34, 34))) g.FillRectangle(b, w);
+                using (var b = new SolidBrush(Color.FromArgb(225, 225, 225))) g.FillRectangle(b, w.X, w.Y, w.Width, 24);
+                bool snowy = LightsArt.InSnow(art.Spec.Place) && Settings.C.snowOnWindows;
+                double Snow(double x) => !snowy ? 0 : Settings.C.windowSnowDepth * (0.76 + 0.15 * Math.Sin(x / 41 + 1) + 0.06 * Math.Sin(x / 17 + 2)) *
+                    Math.Pow(Math.Sin(U.Clamp((Math.Min(x, w.Width - x) - 3) / 20, 0, 1) * Math.PI / 2), 0.8);
+                if (snowy)
+                {
+                    var top = new List<PointF> { new PointF(w.X + 3, w.Y + 1) };
+                    for (int x = 2; x <= w.Width - 2; x += 3) top.Add(new PointF(w.X + x, (float)(w.Y - Snow(x))));
+                    top.Add(new PointF(w.Right - 3, w.Y + 1));
+                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    using (var b = new SolidBrush(Color.FromArgb(255, Color.FromArgb(SnowLook.FillColour)))) g.FillPolygon(b, top.ToArray());
+                }
+                foreach (var s in art.Strips(w.Width, w.Height))
+                {
+                    var px = new uint[s.W * s.H];
+                    art.Draw(s, s.Bulbs.Select(k => LightsArt.LevelOf(blink, k.i, U.Now)).ToArray(), px,
+                             s.InSnow ? s.Bulbs.Select(k => art.Stand(Snow(s.Together ?? k.x + s.OX))).ToArray() : null);
+                    using (var strip = new Bitmap(s.W, s.H, System.Drawing.Imaging.PixelFormat.Format32bppPArgb))
+                    {
+                        var data = strip.LockBits(new Rectangle(0, 0, s.W, s.H), System.Drawing.Imaging.ImageLockMode.WriteOnly, strip.PixelFormat);
+                        System.Runtime.InteropServices.Marshal.Copy((int[])(object)px, 0, data.Scan0, px.Length);
+                        strip.UnlockBits(data);
+                        g.DrawImage(strip, new Rectangle(w.X + s.OX, w.Y + s.OY, s.W, s.H));
+                    }
+                }
+            }
+            return bmp;
+        }
+
         private TabPage PetsTab()
         {
             var f = Page(out var tab, "Pets");
@@ -264,7 +412,15 @@ namespace SnowyCat
             Slider(f, "Size", 2, 4, c => c.petSize, (c, v) => c.petSize = v, "Small", "Big");
             Slider(f, "Sound volume", 0, 1, c => c.petVolume, (c, v) => c.petVolume = v, "Off", "Loud");
             Check(f, "Naps by the fireplace", c => c.catSleepsByFire, (c, v) => c.catSleepsByFire = v,
-                  "When the fireplace is on, they sometimes walk over and curl up next to it.");
+                  "When the fireplace or the tree is out, they sometimes walk over and curl up next to it.");
+
+            Heading(f, "Playing with you");
+            Check(f, "Play with the pointer", c => c.petsChasePointer, (c, v) => c.petsChasePointer = v,
+                  "Bring the pointer down near them and now and then one chases it and pounces. Keep it still and they curl up beside it.");
+            Check(f, "Gently push windows", c => c.petsNudgeWindows, (c, v) => c.petsNudgeWindows = v,
+                  "Now and then a pet gives a window that reaches down to the taskbar a gentle push, 10-20 pixels. Only while you're not using the mouse or keyboard.");
+            Check(f, "Climb onto windows (demo)", c => c.petsClimbWindows, (c, v) => c.petsClimbWindows = v,
+                  "They jump up onto low windows (within about three times their height) and walk along the top, riding along if you move the window. You can also drop a pet onto a window.");
             ActionButton(f, "Call them over", () => overlay.CallPets());
             return tab;
         }

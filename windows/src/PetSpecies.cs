@@ -13,6 +13,9 @@ namespace SnowyCat
         Nibble, Startle,              // playful nibbles (and the surprised reaction)
         Honey, Wave, LookUp,          // bear: honey pot, waving, catching snowflakes
         Hug, Offer,                   // bear: hugging a friend, holding out the honey pot
+        Knead, Nuzzle, Belly,         // while stroked: making biscuits, leaning into your hand, tummy up
+        Glass,                        // up on the back legs, front paws pressed against the screen
+        Push,                         // up on the back legs, leaning into a window's edge
     }
 
     internal static class PetActionExt
@@ -22,7 +25,7 @@ namespace SnowyCat
             a == PetAction.Walk || a == PetAction.Run || a == PetAction.Sleep || a == PetAction.Stretch ||
             a == PetAction.Crouch || a == PetAction.Swat || a == PetAction.Stand || a == PetAction.Bow ||
             a == PetAction.Sploot || a == PetAction.Roll || a == PetAction.Nibble || a == PetAction.Startle ||
-            a == PetAction.Hug || a == PetAction.Offer;
+            a == PetAction.Hug || a == PetAction.Offer || a == PetAction.Belly || a == PetAction.Push;
     }
 
     /// Small per-frame tweaks layered on top of an animation.
@@ -61,10 +64,14 @@ namespace SnowyCat
         double SizeFactor { get; }
         /// Column of the nose in side views facing right (lines up nose boops and toys).
         int NoseColumn { get; }
+        /// Column the front paws reach when pushing a window.
+        int PushColumn { get; }
         uint[] Palette { get; }
         Dictionary<PetAction, PetAnimation> Animations { get; }
         /// Things this pet likes to do on its own, beyond sitting, walking and napping.
         HashSet<PetAction> Tricks { get; }
+        /// What this pet does while you stroke it; the controller switches between them.
+        PetAction[] Petting { get; }
         double WalkSpeed { get; }        // points per second
         PetVoice Voice { get; }
         /// Side views are drawn facing right; the controller mirrors them.
@@ -92,9 +99,11 @@ namespace SnowyCat
         public double SizeFactor { get; private set; }
         public HashSet<PetAction> Tricks { get; private set; }
         public double WalkSpeed { get; private set; }
+        public PetAction[] Petting { get; } = { PetAction.Purr, PetAction.Knead, PetAction.Nuzzle, PetAction.Belly };
         public int CanvasW => 36;
         public int CanvasH => 44;
         public int NoseColumn => 34;
+        public int PushColumn => 35;
         public uint[] Palette { get; private set; }
 
         /// Mochi: a slim black cat with warm brown eyes and a red collar. Stretches, gets the zoomies.
@@ -115,7 +124,7 @@ namespace SnowyCat
                 },
             },
             Voice = new PetVoice { MeowPitch = 720, MeowLength = 0.42, PurrRate = 24 },
-            SizeFactor = 1, Tricks = new HashSet<PetAction> { PetAction.Stretch, PetAction.Run }, WalkSpeed = 46,
+            SizeFactor = 1, Tricks = new HashSet<PetAction> { PetAction.Stretch, PetAction.Run, PetAction.Glass }, WalkSpeed = 46,
         }.Init();
 
         /// Waffles: a bigger, rounder brown tabby with green eyes and a blue collar. Loves his yarn ball.
@@ -137,7 +146,7 @@ namespace SnowyCat
                 Stripes = true, Cream = true, Chub = 1.16,
             },
             Voice = new PetVoice { MeowPitch = 540, MeowLength = 0.5, PurrRate = 22 },
-            SizeFactor = 1.18, Tricks = new HashSet<PetAction> { PetAction.Crouch }, WalkSpeed = 38,
+            SizeFactor = 1.18, Tricks = new HashSet<PetAction> { PetAction.Crouch, PetAction.Glass }, WalkSpeed = 38,
         }.Init();
 
         private Cat Init()
@@ -162,6 +171,11 @@ namespace SnowyCat
             [PetAction.Stand] = new PetAnimation(2, 1.2),
             [PetAction.Nibble] = new PetAnimation(2, 5),
             [PetAction.Startle] = new PetAnimation(2, 6),
+            [PetAction.Knead] = new PetAnimation(2, 2.4),
+            [PetAction.Nuzzle] = new PetAnimation(4, 2.5),
+            [PetAction.Belly] = new PetAnimation(2, 2.2),
+            [PetAction.Glass] = new PetAnimation(4, 1.8),
+            [PetAction.Push] = new PetAnimation(2, 2),
         };
 
         private const string Fur = "BHDI";
@@ -195,6 +209,20 @@ namespace SnowyCat
                 case PetAction.Honey:
                 case PetAction.Offer: return Nibbling(f % 2 == 1);
                 case PetAction.LookUp: return Sitting(2, Eyes.Happy, Mouth.Open, false);
+                case PetAction.Knead: return Kneading(f % 2 == 1);
+                case PetAction.Nuzzle:
+                    return Sitting(new[] { 0, 1, 2, 1 }[f % 4], Eyes.Happy, Mouth.Smile, false, blushMore: true)
+                        .Leaning(new[] { -1, 0, 1, 0 }[f % 4], 10, 30);
+                case PetAction.Belly: return BellyUp(f % 2 == 1);
+                case PetAction.Push: return Pushing(f % 2 == 1);
+                case PetAction.Glass:      // peeking out at you, patting the screen
+                {
+                    var g = Held(0, false, happy: f % 4 == 3);
+                    double l = f % 4 == 1 ? 2.5 : 0, r = f % 4 == 2 ? 2.5 : 0;
+                    g.ScreenPaw((6.5, 30.5 - l), (12, 34.5), 'B', 'B', 'I');
+                    g.ScreenPaw((29.5, 30.5 - r), (24, 34.5), 'B', 'B', 'I');
+                    return g;
+                }
             }
             return Sitting(0, Eyes.Open, Mouth.Smile, false);
         }
@@ -290,7 +318,56 @@ namespace SnowyCat
             return g;
         }
 
-        private PixelGrid Held(int swing, bool scared)
+        /// Making biscuits: the front paws press down one after the other.
+        private PixelGrid Kneading(bool alt)
+        {
+            var g = Sitting(alt ? 1 : 0, Eyes.Happy, Mouth.Smile, false, blushMore: true);
+            foreach (var (x, up) in new[] { (13.5, alt), (22.5, !alt) })
+            {
+                double y = up ? 36 : 40;
+                g.Stroke((x, y - 1.5), (x, y), 3.3, 'K');
+                g.Stroke((x, y - 1.5), (x, y), 2.3, 'B');
+                g[(int)x - 1, (int)y + 1] = 'K'; g[(int)x + 1, (int)y + 1] = 'K';       // toes
+                g[(int)x - 1, (int)y - 3] = 'H';
+            }
+            return g;
+        }
+
+        /// Flopped over with the tummy up and the paws in the air (facing right).
+        private PixelGrid BellyUp(bool alt)
+        {
+            var g = new PixelGrid(CanvasW, CanvasH);
+            double w = alt ? 1 : 0, ch = Look.Chub;
+            g.Stroke(new[] { (6.0, 41.0), (3.0, 40.0), (1.8, alt ? 35.5 : 36.5) }, 1.2 * ch, 'B');      // tail
+            g.Ellipse(14.5, 38.4, 10.5, 4.6 * ch, 'B', clipBottom: 42);
+            var paws = new[] { (7.0, 30.0), (11.0, 29.0), (17.0, 28.6), (21.0, 29.6) };
+            foreach (var (x, top) in paws)
+                g.Stroke((x, 36), (x + (x < 14 ? w : -w), top + (alt ? 0.8 : 0)), 1.3, 'B');
+            g.Triangle((28, 31.6), (34.8, 28.6), (32, 36.4), 'B');                              // ears
+            g.Triangle((31.6, 36.4), (35, 42.8), (27, 42), 'B');
+            Head(g, 26, 36.4, 6.6, 5.6);
+            g.Outline(Fur);
+            g.Triangle((31.6, 32), (33.8, 30.2), (32.8, 34), 'I');
+            g.Triangle((32.6, 38), (33.8, 41.4), (30.6, 41.4), 'I');
+            g.PaintEllipse(14.5, 36.6, 7.6, 2.6 * ch, 'L', Coat);                               // tummy
+            foreach (var (x, top) in paws)
+                g.Paint((int)(x + (x < 14 ? w : -w)), (int)(top + (alt ? 0.8 : 0)), 'I', Coat);  // paw pads
+            if (Look.Stripes)
+            {
+                foreach (int x in new[] { 8, 12, 16, 25, 27 })
+                    for (int y = 40; y <= 41; y++) g.Paint(x, y, 'D', "BH");
+            }
+            if (Look.Cream) g.PaintEllipse(26, 33.4, 2.8, 1.6, 'L', Coat);
+            for (int y = 34; y <= 39; y++) g.Paint(19, y, 'R', "BHLD");                         // collar
+            g.Stamp(new[] { "K..K", ".KK." }, 21, 36);                                          // happy eyes, upside down
+            g.Stamp(new[] { "K..K", ".KK." }, 27, 36);
+            g[25, 34] = 'N'; g[26, 34] = 'N';
+            g[24, 33] = 'K'; g[25, 32] = 'K'; g[26, 32] = 'K'; g[27, 33] = 'K';
+            g[21, 34] = 'C'; g[30, 34] = 'C';
+            return g;
+        }
+
+        private PixelGrid Held(int swing, bool scared, bool happy = false)
         {
             var g = new PixelGrid(CanvasW, CanvasH);
             double s = swing * 0.6, ch = Look.Chub;
@@ -311,8 +388,8 @@ namespace SnowyCat
                 g.PaintEllipse(18, 35, 3.8 * ch, 4.5, 'L', Coat);
                 g.PaintEllipse(18, 26.2, 3.6, 2.1, 'L', Coat + "D");
             }
-            Eye(g, 11, 19, scared ? Eyes.Wide : Eyes.Open);
-            Eye(g, 20, 19, scared ? Eyes.Wide : Eyes.Open);
+            Eye(g, 11, 19, scared ? Eyes.Wide : (happy ? Eyes.Happy : Eyes.Open));
+            Eye(g, 20, 19, scared ? Eyes.Wide : (happy ? Eyes.Happy : Eyes.Open));
             g[10, 25] = 'C'; g[11, 25] = 'C'; g[24, 25] = 'C'; g[25, 25] = 'C';
             g[17, 25] = 'N'; g[18, 25] = 'N';
             DrawMouth(g, 17, 26, scared ? Mouth.O : Mouth.Smile);
@@ -490,6 +567,18 @@ namespace SnowyCat
                 (15.5, 33.5, 9.5, 5), null,
                 new[] { (6.5, 32.0), (3.6, 28.0), (3.6, 23.0), (chomp ? 6.5 : 5.5, 20.0) },
                 (27, chomp ? 24.5 : 24), SideEyes.Happy, mouthOpen: !chomp, teeth: true);
+        }
+
+        /// Up on the back legs, both front paws on the window: getting ready, then a big push.
+        private PixelGrid Pushing(bool effort)
+        {
+            double d = effort ? 1.5 : 0;
+            return Side(
+                new[] { L((18 + d, 30), (33.4, 27)), L((11, 38), (effort ? 9 : 13, 42.4)) },
+                new[] { L((17 + d, 32), (33.6, 32)), L((9, 38), (effort ? 4.5 : 8, 42.4)) },
+                (13.5 + d, 32, 6.2, 7.2), (10 + d * 0.5, 36.6, 4.8),
+                effort ? new[] { (6.0, 38.0), (2.5, 35.0), (2.4, 30.0) } : new[] { (6.0, 38.0), (2.6, 37.0), (1.6, 33.5) },
+                (20.5 + d, 20 + d * 0.5), effort ? SideEyes.Closed : SideEyes.Happy, earsBack: effort);
         }
 
         /// Surprised: eyes wide, ears flat, back up, tail puffed like a bottle brush.

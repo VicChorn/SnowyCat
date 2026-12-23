@@ -5,6 +5,7 @@ struct PlayActions {
     var buryDesktop: () -> Void
     var clearAllSnow: () -> Void
     var resetFireplace: () -> Void
+    var resetTree: () -> Void = {}
     var callPets: () -> Void
     var bringPetsTogether: () -> Void
 }
@@ -18,13 +19,15 @@ private enum Theme {
 }
 
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case home = "Home", snow = "Snow", fireplace = "Fireplace", pets = "Pets", sounds = "Sounds", general = "Settings"
+    case home = "Home", snow = "Snow", fireplace = "Fireplace", tree = "Tree", lights = "Lights", pets = "Pets", sounds = "Sounds", general = "Settings"
     var id: String { rawValue }
     var icon: String {
         switch self {
         case .home: return "house.fill"
         case .snow: return "snowflake"
         case .fireplace: return "flame.fill"
+        case .tree: return "tree.fill"
+        case .lights: return "lightbulb.fill"
         case .pets: return "pawprint.fill"
         case .sounds: return "speaker.wave.2.fill"
         case .general: return "gearshape.fill"
@@ -36,7 +39,8 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 struct SettingsView: View {
     @ObservedObject var store: AppSettings
     let actions: PlayActions
-    @State private var section: SettingsSection = .home
+    /// `--page=Lights` opens Settings on that page (with `--settings`, for testing).
+    @State private var section = SettingsSection.allCases.first { CommandLine.arguments.contains("--page=\($0.rawValue)") } ?? .home
 
     var body: some View {
         HStack(spacing: 0) {
@@ -117,6 +121,8 @@ struct SettingsView: View {
         case .snow: snow
         case .general: general
         case .fireplace: fireplace
+        case .tree: treePage
+        case .lights: lights
         case .pets: pets
         case .sounds: comingSoon("Sounds", "Soft wind, crackling fire and sleigh bells, each with its own volume.")
         }
@@ -138,6 +144,12 @@ struct SettingsView: View {
                 FeatureCard(icon: "flame.fill", tint: .orange, title: "Fireplace",
                             subtitle: "A crackling pixel fire. Drag it anywhere on your desktop.",
                             isOn: $store.config.fireplace)
+                FeatureCard(icon: "tree.fill", tint: .green, title: "Christmas tree",
+                            subtitle: "Twinkling lights, and snow that settles on its branches.",
+                            isOn: $store.config.christmasTree)
+                FeatureCard(icon: "lightbulb.fill", tint: .yellow, title: "Lights on windows",
+                            subtitle: "A blinking garland along the top of your windows.",
+                            isOn: $store.config.windowLights)
             }
 
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -160,11 +172,108 @@ struct SettingsView: View {
             Group {
                 SliderRow(title: "Snowfall", value: $store.config.intensity, range: 0...1, low: "Light", high: "Blizzard")
                 SliderRow(title: "Flake size", value: $store.config.flakeSize, range: 0...1, low: "Tiny", high: "Big")
+                choices("How flakes look", FlakeLook.allCases, \.title, $store.config.flakeLook)
+                if store.config.flakeLook != .round {
+                    SliderRow(title: "How well flakes show on white",
+                              value: $store.config.flakeStrength, range: 0.1...1, low: "Faint", high: "Clear")
+                }
                 SliderRow(title: "Wind", value: $store.config.wind, range: -1...1, low: "← Left", high: "Right →")
-                SliderRow(title: "Snow depth on windows", value: $store.config.windowSnowDepth, range: 6...30, low: "Thin", high: "Thick")
+                SliderRow(title: "Snow height on windows", value: $store.config.windowSnowDepth, range: 2...30, low: "Thin", high: "Thick")
                 SliderRow(title: "How fast snow piles up", value: $store.config.accumulation, range: 0...1, low: "Slowly", high: "Quickly")
-                SliderRow(title: "Snowdrift height", value: $store.config.groundDepth, range: 12...80, low: "Low", high: "High")
+                SliderRow(title: "Snow height along the bottom", value: $store.config.groundDepth, range: 4...80, low: "Low", high: "High")
+                choices("Colour of settled snow", SnowTint.allCases, \.title, $store.config.snowTint)
+                choices("Edge of settled snow", SnowEdge.allCases, \.title, $store.config.snowEdge)
                 ToggleRow(title: "Shake windows to knock snow off", isOn: $store.config.shakeToKnockOff)
+                choices("How it falls", ShakeStyle.allCases, \.title, $store.config.shakeStyle)
+            }
+        }
+    }
+
+    private var treePage: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            header("Christmas tree", "A twinkling pixel tree. Snow settles on its branches while it snows: drag it quickly left and right to shake it off. Right-click it for quick options.")
+            ToggleRow(title: "Show Christmas tree", isOn: $store.config.christmasTree)
+            HStack(spacing: 12) {
+                ForEach(TreeStyle.allCases) { style in
+                    TreeStyleCard(style: style, selected: store.config.treeStyle == style) {
+                        store.config.treeStyle = style
+                    }
+                }
+            }
+            SliderRow(title: "Size", value: $store.config.treeSize, range: 3...7, low: "Small", high: "Big")
+            ToggleRow(title: "Keep in front of windows", subtitle: "Off: it stands on the desktop, behind your windows.",
+                      isOn: $store.config.treeOnTop)
+            HStack {
+                Button("Move it back to the corner") { actions.resetTree() }
+                Spacer()
+            }
+        }
+    }
+
+    private var lights: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            header("Christmas lights", "Garlands on your windows. They swing when you drag a window, and clicks go straight through them.")
+            ToggleRow(title: "Lights on windows", isOn: $store.config.windowLights)
+            ToggleRow(title: "One string for the whole screen", subtitle: "In the snow along the bottom. Works with or without lights on windows.",
+                      isOn: $store.config.lightsString)
+            LightsPreview(config: store.config)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                ForEach(LightStyle.allCases) { s in
+                    ChoiceCard(title: s.title, selected: store.config.lightsStyle == s) { store.config.lightsStyle = s } picture: {
+                        GarlandImage(spec: LightSpec(style: s, place: .hang, x: 84, y: 12, count: s == .fairy ? 6 : 4, size: 2,
+                                                     glow: store.config.lightsGlow, outline: store.config.lightsOutline),
+                                     blink: .steady, width: 92, height: 50)
+                            .frame(height: 56)
+                    }
+                }
+            }
+            places("In the snow on top: covers nothing inside the window", LightPlace.allCases.filter(\.inSnow))
+            places("Hanging along the edge", LightPlace.allCases.filter { !$0.inSnow })
+            ToggleRow(title: "Only on the window you're using", subtitle: "When you switch windows, the lights fade out on one and in on the other.",
+                      isOn: $store.config.lightsActiveOnly)
+            ToggleRow(title: "Fade when the pointer is near", subtitle: "So tabs and titles stay easy to read and click.", isOn: $store.config.lightsFade)
+            ToggleRow(title: "Glow", isOn: $store.config.lightsGlow)
+            ToggleRow(title: "Dark outline", isOn: $store.config.lightsOutline)
+            choices("Blinking", LightBlink.allCases, \.title, $store.config.lightsBlink)
+            if !store.config.lightsPlace.inSnow {
+            SliderRow(title: "Width of each swag (X)", value: $store.config.lightsX, range: 60...420, low: "Narrow", high: "Wide")
+            SliderRow(title: store.config.lightsPlace == .above ? "How high they rise (Y)" : "How low they hang (Y)",
+                      value: $store.config.lightsY, range: 0...store.config.lightsPlace.deepest, low: "Straight", high: "Deep")
+            SliderRow(title: "Lights on each swag", value: $store.config.lightsCount, range: 1...24, low: "Few", high: "Many")
+            } else if store.config.lightsPlace != .corner {
+                SliderRow(title: "Space between lights", value: $store.config.lightsX, range: 16...200, low: "Close", high: "Far")
+            }
+            SliderRow(title: "Light size", value: $store.config.lightsSize, range: store.config.lightsPlace.inSnow ? 0.75...1.75 : 1...4, low: "Tiny", high: "Big")
+            HStack {
+                Button("Back to the original look") {
+                    let d = SnowConfig()
+                    var c = store.config
+                    (c.lightsStyle, c.lightsPlace, c.lightsBlink) = (d.lightsStyle, d.lightsPlace, d.lightsBlink)
+                    (c.lightsX, c.lightsY, c.lightsCount, c.lightsSize) = (d.lightsX, d.lightsY, d.lightsCount, d.lightsSize)
+                    (c.lightsGlow, c.lightsOutline, c.lightsFade, c.lightsActiveOnly) = (d.lightsGlow, d.lightsOutline, d.lightsFade, d.lightsActiveOnly)
+                    store.config = c
+                }
+                Spacer()
+            }
+        }
+    }
+
+    private func places(_ title: String, _ all: [LightPlace]) -> some View {
+        choices(title, all, \.title, Binding(get: { store.config.lightsPlace }, set: { p in
+            var c = store.config            // each place starts from numbers that suit it
+            c.lightsPlace = p
+            (c.lightsX, c.lightsY, c.lightsCount, c.lightsSize) = p.suits
+            store.config = c
+        }))
+    }
+
+    private func choices<T: Hashable>(_ title: String, _ all: [T], _ name: KeyPath<T, String>, _ value: Binding<T>) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.system(size: 13, weight: .medium))
+            HStack(spacing: 8) {
+                ForEach(all, id: \.self) { v in
+                    ChoiceCard(title: v[keyPath: name], selected: value.wrappedValue == v) { value.wrappedValue = v } picture: { EmptyView() }
+                }
             }
         }
     }
@@ -226,8 +335,13 @@ struct SettingsView: View {
             .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
             SliderRow(title: "Size", value: $store.config.petSize, range: 2...4, low: "Small", high: "Big")
             SliderRow(title: "Sound volume", value: $store.config.petVolume, range: 0...1, low: "Off", high: "Loud")
-            ToggleRow(title: "Naps by the fireplace", subtitle: "When the fireplace is on, they sometimes walk over and curl up next to it.",
+            ToggleRow(title: "Naps by the fireplace", subtitle: "When the fireplace or the tree is out, they sometimes walk over and curl up next to it.",
                       isOn: $store.config.catSleepsByFire)
+            ToggleRow(title: "Play with the pointer", subtitle: "Bring the pointer down near them and now and then one chases it and pounces. Keep it still and they curl up beside it.",
+                      isOn: $store.config.petsChasePointer)
+            NudgeRow(isOn: $store.config.petsNudgeWindows)
+            ToggleRow(title: "Climb onto windows (demo)", subtitle: "They jump up onto low windows (within about three times their height) and walk along the top, riding along if you move the window. You can also drop a pet onto a window.",
+                      isOn: $store.config.petsClimbWindows)
             HStack {
                 Button("Call them over") { actions.callPets() }
                 Spacer()
@@ -246,7 +360,7 @@ struct SettingsView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Smoothness").font(.system(size: 13, weight: .medium))
-                    Text("Higher is smoother but uses more battery. Battery saver also draws snow at half resolution. Low Power Mode switches to it automatically.").font(.system(size: 11)).foregroundColor(.secondary)
+                    Text("Higher is smoother but uses more battery. Battery saver also draws snow at half resolution on Retina displays. In Low Power Mode, Smooth becomes Balanced.").font(.system(size: 11)).foregroundColor(.secondary)
                 }
                 Spacer()
                 Picker("", selection: $store.config.frameRate) {
@@ -428,6 +542,164 @@ struct FireplaceStyleCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// The "nudge windows" switch, with the Accessibility permission it needs.
+struct NudgeRow: View {
+    @Binding var isOn: Bool
+    @State private var allowed = WindowMover.allowed
+    private let poll = Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Gently push windows").font(.system(size: 13, weight: .medium))
+                    Text("Now and then a pet leans on a window near the bottom of the screen and pushes it 10–20 points. Only while you're not using the mouse or keyboard.")
+                        .font(.system(size: 11)).foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
+                Toggle("", isOn: $isOn).toggleStyle(.switch).labelsHidden().controlSize(.small)
+            }
+            if isOn && !allowed {
+                HStack(spacing: 8) {
+                    Image(systemName: "hand.raised.fill").foregroundColor(.orange)
+                    Text("Needs Accessibility access (the same as snow-free screenshots).").font(.system(size: 11))
+                    Spacer()
+                    Button("Allow…") { ScreenshotGuard.requestPermission() }.controlSize(.small)
+                }
+            }
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
+        .onReceive(poll) { _ in allowed = WindowMover.allowed }
+        .onChange(of: isOn) { on in
+            if on && !WindowMover.allowed { ScreenshotGuard.requestPermission() }   // ask only once it's wanted
+        }
+    }
+}
+
+/// A clickable, twinkling preview of one tree style.
+struct TreeStyleCard: View {
+    let style: TreeStyle
+    let selected: Bool
+    let action: () -> Void
+    @State private var frame = 0
+    private let timer = Timer.publish(every: 0.3, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                Image(decorative: TreeArt.grid(style: style, frame: frame % TreeArt.lightFrames, stage: 8).image(TreeArt.palette(style)), scale: 1)
+                    .interpolation(.none)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(height: 110)
+                Text(style.title).font(.system(size: 12, weight: selected ? .semibold : .regular))
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? Theme.accent : Color.clear, lineWidth: 2))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onReceive(timer) { _ in frame += 1 }
+    }
+}
+
+/// A clickable choice, with an optional picture.
+struct ChoiceCard<Picture: View>: View {
+    let title: String
+    let selected: Bool
+    let action: () -> Void
+    @ViewBuilder let picture: () -> Picture
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                picture()
+                Text(title).font(.system(size: 12, weight: selected ? .semibold : .regular)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .padding(.vertical, 10).padding(.horizontal, 6)
+            .frame(maxWidth: .infinity)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Theme.card))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? Theme.accent : Color.clear, lineWidth: 2))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// The lights on a pretend window, just as they will look.
+struct LightsPreview: View {
+    let config: SnowConfig
+    @State private var time = 0.0
+    private let timer = Timer.publish(every: 0.125, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            RoundedRectangle(cornerRadius: 12).fill(Color(red: 0.2, green: 0.36, blue: 0.38))
+            GeometryReader { geo in
+                let w = max(240, geo.size.width - 60)
+                VStack(spacing: 0) {
+                    Color(white: 0.88).frame(height: 24)
+                    Color(white: 0.13)
+                }
+                .frame(width: w, height: 150)
+                .clipShape(RoundedRectangle(cornerRadius: 9))
+                .overlay(alignment: .topLeading) {
+                    let snowy = config.lightsPlace.inSnow && config.snowOnWindows
+                    if snowy {
+                        Path { p in
+                            p.move(to: CGPoint(x: 3, y: 1))
+                            for x in stride(from: 2, through: w - 2, by: 3) { p.addLine(to: CGPoint(x: x, y: -Self.snow(x, w, config))) }
+                            p.addLine(to: CGPoint(x: w - 3, y: 1))
+                        }
+                        .fill(Color(cgColor: config.snowTint.fill.cgColor()))
+                    }
+                    GarlandImage(spec: config.lightSpec(unit: 1), blink: config.lightsBlink, width: w, height: 150, time: time,
+                                 snow: { snowy ? Self.snow($0, w, config) : 0 })
+                }
+                .offset(x: 30, y: 74)
+            }
+        }
+        .frame(height: 210)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .opacity(config.windowLights ? 1 : 0.45)
+        .onReceive(timer) { _ in if config.lightsBlink != .steady { time += 0.125 } }
+    }
+
+    private static func snow(_ x: Double, _ w: Double, _ c: SnowConfig) -> Double {
+        c.windowSnowDepth * (0.76 + 0.15 * sin(x / 41 + 1) + 0.06 * sin(x / 17 + 2)) * pow(sin(max(0, min(1, (min(x, w - x) - 3) / 20)) * .pi / 2), 0.8)
+    }
+}
+
+/// A garland for a window of the given size, measured from that window's top-left corner.
+struct GarlandImage: View {
+    @Environment(\.displayScale) private var scale
+    let spec: LightSpec         // in points
+    let blink: LightBlink
+    let width: Double, height: Double
+    var time = 0.0
+    var snow: (Double) -> Double = { _ in 0 }
+
+    var body: some View {
+        let u = Double(scale)
+        let art = LightsArt(LightSpec(style: spec.style, place: spec.place, x: spec.x * u, y: spec.y * u, count: spec.count, size: spec.size * u,
+                                       glow: spec.glow, outline: spec.outline, snow: spec.snow), unit: u)
+        ZStack(alignment: .topLeading) {
+            Color.clear
+            ForEach(Array(art.strips(width: width * u, height: height * u).enumerated()), id: \.offset) { _, s in
+                if let i = art.image(s, blink: blink, time: time, snow: { snow($0 / u) * u }) {
+                    Image(decorative: i, scale: u).offset(x: Double(s.ox) / u, y: Double(s.oy) / u)
+                }
+            }
+        }
+        .frame(width: width, height: height, alignment: .topLeading)
+        .allowsHitTesting(false)
     }
 }
 

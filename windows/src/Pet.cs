@@ -18,6 +18,14 @@ namespace SnowyCat
         public readonly IPetSpecies Species;
         private readonly Func<Config, bool> enabled;
         public FireplaceController Fireplace;
+        public TreeController Tree;
+        /// What the pet can see of the desktop: window tops to stand on, windows to nudge.
+        public Func<List<Ledge>> GetLedges = () => new List<Ledge>();
+        public Func<List<TrackedWindow>> GetWindows = () => new List<TrackedWindow>();
+
+        private static readonly bool petDebug = Array.IndexOf(Environment.GetCommandLineArgs(), "--pets-debug") >= 0;
+        private static readonly bool pointerDemo = Array.IndexOf(Environment.GetCommandLineArgs(), "--pointer-demo") >= 0;
+        private static void Log(string s) { if (petDebug) Console.Error.WriteLine("[pets] " + s); }
         private readonly int slot;
 
         private LayeredWindow window, ballWindow;
@@ -25,7 +33,7 @@ namespace SnowyCat
         private PetSound Sound => sound ?? (sound = new PetSound(Species.Voice));
         private readonly Timer timer = new Timer();
 
-        private enum K { Sit, Walk, Sleep, Purr, Meow, Held, Fall, Stretch, Crouch, Swat, Pose }
+        private enum K { Sit, Walk, Sleep, Purr, Meow, Held, Fall, Stretch, Crouch, Swat, Pose, Jump, Chase, Push }
         private K state = K.Fall;
         private double walkTarget;
         private PetAction poseAction;
@@ -60,6 +68,33 @@ namespace SnowyCat
 
         private double nextBlink, blinkUntil, nextTwitch, twitchUntil;
 
+        // Climbing onto windows (demo)
+        private IntPtr perch = IntPtr.Zero;         // standing on this window's top (Zero = the ground)
+        private Rectangle perchFrame;               // that window's frame when we last looked
+        private double perchSince;
+        private (IntPtr id, double landX)? climbTarget;
+        private double lastClimb = U.Now;
+        private struct Jump { public double FromX, FromY, ToX, ToY, Start, Prep, Dur, Height; public IntPtr Onto; }
+        private Jump? jumpPlan;
+
+        // Chasing the pointer
+        private Point pointer;
+        private double pointerMovedAt;
+        private double chaseStart, chaseCooldown = U.Now + U.Rand(6, 15), pounceUntil, lastPounce;
+        private bool chaseMoving;
+        private double? pointerAwaySince;
+        private double pointerLastNear = -10;
+        private bool feelsPlayful;                      // decided once each time the pointer comes by
+        /// Shared by all pets: one chase at a time, with a good long rest in between.
+        private static double nextChase = U.Now + U.Rand(20, 40);
+
+        // Nudging windows
+        private double nextNudge = U.Now + U.Rand(20, 45);
+        private (IntPtr id, bool right)? nudgeTarget;
+        private int pushTotal, pushed;                  // pixels this push will move the window, and so far
+        private double chaseLimit = 8;
+        private bool followingFriend;                   // trotting after the hand that just petted us
+
         private struct Particle { public char Kind; public double X, Y, Age, Seed; }
         private readonly List<Particle> particles = new List<Particle>();
         private double lastParticle;
@@ -69,6 +104,9 @@ namespace SnowyCat
         private double petAmount;
         private Point? lastMouse;
         private double lastMouseTime;
+        private double lastStroke = -10;      // the pointer last moved over our pixels
+        private PetAction petting = PetAction.Purr;     // what we're doing while stroked...
+        private double pettingStart, pettingUntil;      // ...and when to do something else
 
         private double lastTick = U.Now;
         private readonly Dictionary<string, PixelGrid> cache = new Dictionary<string, PixelGrid>();
@@ -135,6 +173,7 @@ namespace SnowyCat
             posX = U.R(d.Work.Left + d.Work.Width / 2.0 + offset - W / 2.0);
             posY = d.Work.Bottom - (260 + sl * 40) * d.Scale;
             vy = 0;
+            perch = IntPtr.Zero;
             Interrupted();
             Enter(K.Fall, 0);
             if (window != null && window.Visible) Tick();
@@ -158,7 +197,7 @@ namespace SnowyCat
 
         public bool IsShown => window != null && window.Visible;
         /// Sitting around with nothing planned: free to be invited somewhere.
-        public bool IsFree => IsShown && state == K.Sit && !dragging && !directed && playRounds == 0;
+        public bool IsFree => IsShown && state == K.Sit && !dragging && !directed && playRounds == 0 && perch == IntPtr.Zero;
         public bool IsDirected => directed;
         public bool IsDog => Species.Voice.Kind == VoiceKind.Dog;
         public bool IsBear => Species.Voice.Kind == VoiceKind.Bear;
@@ -260,6 +299,8 @@ namespace SnowyCat
             HasArrived = false;
             napHearts = false;
             goingToNap = false;
+            climbTarget = null;
+            nudgeTarget = null;
             EndPlay();
         }
 
@@ -279,6 +320,7 @@ namespace SnowyCat
                 timer.Stop();
                 sound?.SetPurring(false, 0);
                 Interrupted();
+                perch = IntPtr.Zero;
                 return;
             }
             bool first = window == null;
@@ -328,6 +370,7 @@ namespace SnowyCat
 
         private void MouseDown(int x, int y)
         {
+            if (state == K.Jump) return;
             dragStart = (x, y, WalkX(U.Now), posY);
             dragging = false;
         }
@@ -342,6 +385,7 @@ namespace SnowyCat
                 {
                     dragging = true;
                     Interrupted();
+                    perch = IntPtr.Zero;
                     Enter(K.Held, 0);
                 }
                 if (dragging)
@@ -360,21 +404,35 @@ namespace SnowyCat
             if (lastMouse.HasValue)
             {
                 double moved = U.Hypot(m.X - lastMouse.Value.X, m.Y - lastMouse.Value.Y) / Dpi;
+                if (moved > 0.5) lastStroke = now;
                 petAmount += moved;
+                if (moved > 0.5 && state == K.Purr) chaseCooldown = Math.Max(chaseCooldown, now + 20);
                 if (state == K.Purr)
                 {
                     if (moved > 0.5) stateUntil = Math.Max(stateUntil, now + 2.2);
                 }
-                else if (petAmount > 160 && state != K.Held && state != K.Fall)
+                else if (petAmount > 160 && state != K.Held && state != K.Fall && state != K.Jump)
                 {
                     petAmount = 0;
+                    chaseCooldown = Math.Max(chaseCooldown, now + 20);   // enjoy it for a while
                     Interrupted();
                     Enter(K.Purr, 2.5);
+                    NextPettingMove(now);
                     Spawn('h', 1);
                     Tick();
                 }
             }
             lastMouse = m;
+        }
+
+        /// Something different every few seconds while you keep stroking.
+        private void NextPettingMove(double now)
+        {
+            var others = Array.FindAll(Species.Petting, a => a != petting);
+            petting = others[U.Rng.Next(others.Length)];
+            pettingStart = now;
+            pettingUntil = now + U.Rand(3, 5);
+            Log(Species.Name + ": petting move " + petting);
         }
 
         private void MouseUp(int x, int y)
@@ -450,7 +508,7 @@ namespace SnowyCat
             {
                 options.Add((2.5, () =>
                 {
-                    double? spot = Settings.C.catSleepsByFire && U.Coin() ? FireplaceSpot() : null;
+                    double? spot = Settings.C.catSleepsByFire && perch == IntPtr.Zero && U.Coin() ? FireplaceSpot() : null;
                     if (spot.HasValue)
                     {
                         goingToNap = true;
@@ -460,7 +518,7 @@ namespace SnowyCat
                 }));
             }
             var tricks = Species.Tricks;
-            if (tricks.Contains(PetAction.Run) && Since(PetAction.Run, now) > 40)
+            if (tricks.Contains(PetAction.Run) && perch == IntPtr.Zero && Since(PetAction.Run, now) > 40)
             {
                 options.Add((1.3, () =>
                 {
@@ -487,8 +545,43 @@ namespace SnowyCat
                 options.Add((1.2, () => { lastTrick[PetAction.Wave] = now; poseAction = PetAction.Wave; Enter(K.Pose, 2.2); }));
             if (tricks.Contains(PetAction.LookUp) && Since(PetAction.LookUp, now) > 45)
                 options.Add((1.3, () => { lastTrick[PetAction.LookUp] = now; poseAction = PetAction.LookUp; Enter(K.Pose, U.Rand(4, 6)); }));
-            if (tricks.Contains(PetAction.Crouch) && Since(PetAction.Crouch, now) > 45)
+            if (tricks.Contains(PetAction.Glass) && Since(PetAction.Glass, now) > 40)
+                options.Add((1.5, () => { lastTrick[PetAction.Glass] = now; poseAction = PetAction.Glass; Enter(K.Pose, U.Rand(5, 8)); }));
+            if (tricks.Contains(PetAction.Crouch) && perch == IntPtr.Zero && Since(PetAction.Crouch, now) > 45)
                 options.Add((2.2, () => { lastTrick[PetAction.Crouch] = now; StartPlay(); }));
+            // Climbing onto windows (demo setting): up onto a low window top, along it, and back down.
+            if (Settings.C.petsClimbWindows)
+            {
+                if (perch == IntPtr.Zero)
+                {
+                    var reach = ReachableLedges();
+                    if (now - lastClimb > (petDebug ? 3 : 20) && reach.Count > 0)
+                    {
+                        var l = U.Pick(reach);
+                        options.Add((2.6, () => PlanClimb(l)));
+                    }
+                }
+                else
+                {
+                    options.Add((now - perchSince > 6 ? 2.2 : 0.4, () => JumpDown()));
+                    var reach = ReachableLedges();
+                    if (reach.Count > 0) { var l = U.Pick(reach); options.Add((1.0, () => PlanClimb(l))); }
+                }
+            }
+            else if (perch != IntPtr.Zero) options.Add((6, () => JumpDown()));
+            // Nudging windows (off by default): give a window that reaches the taskbar a gentle push.
+            if (Settings.C.petsNudgeWindows && perch == IntPtr.Zero && now > nextNudge && NudgeCandidate() is var cand && cand.HasValue)
+            {
+                var (win, right) = cand.Value;
+                options.Add((4, () =>
+                {
+                    nextNudge = now + U.Rand(60, 150);
+                    nudgeTarget = (win.Hwnd, right);
+                    double x = right ? win.Frame.Left - PushOffset(true) : win.Frame.Right - PushOffset(false);
+                    double tx = U.R(U.Clamp(x, b.lo, b.hi));
+                    if (Math.Abs(tx - posX) > 4) Walk(tx, Species.WalkSpeed); else StartPush();
+                }));
+            }
 
             double total = 0;
             foreach (var o in options) total += o.weight;
@@ -525,7 +618,10 @@ namespace SnowyCat
         /// Where to curl up next to the fireplace (same screen only).
         private double? FireplaceSpot()
         {
-            var fire = Fireplace?.VisibleFrame;
+            var spots = new List<Rectangle>();
+            if (Fireplace?.VisibleFrame is Rectangle fr) spots.Add(fr);
+            if (Tree?.VisibleFrame is Rectangle tr) spots.Add(tr);
+            Rectangle? fire = spots.Count > 0 ? U.Pick(spots) : (Rectangle?)null;
             if (!fire.HasValue) return null;
             var screen = ScreenUnderPet();
             if (!screen.Bounds.IntersectsWith(fire.Value)) return null;
@@ -539,13 +635,406 @@ namespace SnowyCat
 
         private Display ScreenUnderPet() => Displays.At(posX + W / 2.0, posY - 4);
 
-        private double Ground() => ScreenUnderPet().Work.Bottom;
+        /// Where our feet go: the top of the window we're standing on, or the top of the taskbar.
+        private double Ground() => perch != IntPtr.Zero && CurrentLedge() is Ledge l ? LedgeTop(l) : FloorY();
+
+        private double FloorY() => ScreenUnderPet().Work.Bottom;
 
         private (double lo, double hi) Bounds()
+        {
+            if (perch != IntPtr.Zero && CurrentLedge() is Ledge l)
+            {
+                double m2 = 2 * Dpi;
+                return (l.X0 + m2, Math.Max(l.X0 + m2 + 1, l.X1 - W - m2));
+            }
+            return FloorBounds();
+        }
+
+        private (double lo, double hi) FloorBounds()
         {
             var d = ScreenUnderPet();
             double m = 4 * d.Scale;
             return (d.Work.Left + m, Math.Max(d.Work.Left + m + 1, d.Work.Right - W - m));
+        }
+
+        // Standing on windows (demo)
+
+        /// How high a pet can jump: about three times its own height.
+        private double MaxJump => H * 3.2;
+
+        /// Feet position on a window top, sitting a little into the snow on it.
+        private double LedgeTop(Ledge l) => U.R(l.Frame.Top - Math.Min(l.Snow * 0.55, 10 * Dpi));
+
+        private Ledge? CurrentLedge()
+        {
+            if (perch == IntPtr.Zero) return null;
+            double c = posX + W / 2.0, m = 2 * Dpi;
+            foreach (var l in GetLedges()) if (l.Id == perch && c >= l.X0 - m && c <= l.X1 + m) return l;
+            return null;
+        }
+
+        private void PerchOn(Ledge l)
+        {
+            perch = l.Id;
+            perchFrame = l.Frame;
+            perchSince = U.Now;
+        }
+
+        /// The highest window top we pass while falling from `from` down to `to` (y grows downwards).
+        private Ledge? LedgeBelow(double from, double to)
+        {
+            double c = posX + W / 2.0, m = 4 * Dpi;
+            Ledge? best = null;
+            foreach (var l in GetLedges())
+            {
+                if (c < l.X0 + m || c > l.X1 - m || l.X1 - l.X0 < W * 0.6) continue;
+                double t = LedgeTop(l);
+                if (t < from || t > to) continue;
+                if (!best.HasValue || t < LedgeTop(best.Value)) best = l;
+            }
+            return best;
+        }
+
+        /// Window tops within jumping reach (up only from the ground; up or down from another window).
+        private List<Ledge> ReachableLedges()
+        {
+            var screen = ScreenUnderPet();
+            var list = new List<Ledge>();
+            foreach (var l in GetLedges())
+            {
+                if (l.Id == perch || l.X1 - l.X0 < W + 16 * Dpi) continue;
+                double top = LedgeTop(l);
+                if (!screen.Bounds.Contains((int)((l.X0 + l.X1) / 2), (int)top + 1) || top - H < screen.Work.Top) continue;
+                double rise = posY - top;
+                if (perch == IntPtr.Zero) { if (rise > H * 0.5 && rise < MaxJump) list.Add(l); continue; }
+                double gap = Math.Max(0, Math.Max(l.X0 - (posX + W), posX - l.X1));
+                if (Math.Abs(rise) > 20 * Dpi && rise < MaxJump && gap < 240 * Dpi) list.Add(l);
+            }
+            return list;
+        }
+
+        /// Walk to a good take-off spot under the window, then jump.
+        private void PlanClimb(Ledge l)
+        {
+            Log(Species.Name + ": plans to climb onto window " + l.Id + " (" + (int)((posY - LedgeTop(l)) / Dpi) + " pt up)");
+            double landX = U.R(U.Clamp(posX, l.X0 + 4 * Dpi, l.X1 - W - 4 * Dpi));
+            var target = (l.Id, landX);
+            if (perch != IntPtr.Zero) { StartJump(target); return; }
+            double dir = landX >= posX ? 1 : -1;
+            var b = FloorBounds();
+            double takeoff = U.R(U.Clamp(landX - dir * 70 * Dpi, b.lo, b.hi));
+            if (Math.Abs(takeoff - posX) > 12 * Dpi)
+            {
+                climbTarget = target;
+                Walk(takeoff, Species.WalkSpeed * 1.2);
+            }
+            else StartJump(target);
+        }
+
+        private void StartJump((IntPtr id, double landX) t)
+        {
+            double mid = t.landX + W / 2.0;
+            foreach (var l in GetLedges())
+                if (l.Id == t.id && mid >= l.X0 && mid <= l.X1) { BeginJump(t.landX, LedgeTop(l), l.Id); return; }
+            Enter(K.Sit, U.Rand(2, 4));
+        }
+
+        /// Hop down to the ground, off whichever end of the window is nearer.
+        private void JumpDown()
+        {
+            double dir = U.Coin() ? 1 : -1;
+            if (CurrentLedge() is Ledge l) dir = (posX - l.X0) < (l.X1 - posX - W) ? -1 : 1;
+            var b = FloorBounds();
+            double tx = U.R(U.Clamp(posX + dir * U.Rand(80, 160) * Dpi, b.lo, b.hi));
+            BeginJump(tx, FloorY(), IntPtr.Zero);
+        }
+
+        private void BeginJump(double toX, double toY, IntPtr onto)
+        {
+            if (state == K.Walk) StopWalk();
+            double dist = U.Hypot(toX - posX, toY - posY) / Dpi;
+            jumpPlan = new Jump
+            {
+                FromX = posX, FromY = posY, ToX = toX, ToY = toY, Start = U.Now, Prep = 0.35,
+                Dur = 0.42 + dist / 1100, Onto = onto, Height = Math.Max(36 * Dpi, (posY - toY) * 0.3 + 46 * Dpi),
+            };
+            if (Math.Abs(toX - posX) > 2) facingRight = toX > posX;
+            perch = IntPtr.Zero;
+            lastClimb = U.Now;
+            Log(Species.Name + ": jumps " + (onto != IntPtr.Zero ? "onto window " + onto : "down to the ground"));
+            Enter(K.Jump, 10);
+        }
+
+        private void TickJump(double now)
+        {
+            if (!(jumpPlan is Jump j)) { vy = 0; Enter(K.Fall, 0); return; }
+            double t = now - j.Start;
+            if (t < j.Prep) return;
+            double u = Math.Min(1, (t - j.Prep) / j.Dur);
+            posX = U.R(j.FromX + (j.ToX - j.FromX) * u);
+            posY = j.FromY + (j.ToY - j.FromY) * u - j.Height * 4 * u * (1 - u);
+            if (u < 1) return;
+            jumpPlan = null;
+            if (j.Onto != IntPtr.Zero)
+            {
+                // The window may have moved or gone while we were in the air.
+                double c = posX + W / 2.0;
+                foreach (var l in GetLedges())
+                    if (l.Id == j.Onto && c >= l.X0 && c <= l.X1)
+                    {
+                        PerchOn(l);
+                        posY = LedgeTop(l);
+                        LandedBump(l);
+                        Log(Species.Name + ": landed on window " + l.Id);
+                        hopStart = now - 0.05;
+                        Enter(K.Sit, U.Rand(2, 4));
+                        return;
+                    }
+                vy = 0;
+                Enter(K.Fall, 0);
+            }
+            else
+            {
+                posY = FloorY();
+                hopStart = now - 0.05;
+                Enter(K.Sit, U.Rand(2, 5));
+            }
+        }
+
+        /// After every window-tracker update: ride along on a moving window, or fall off when it goes
+        /// away or something covers the spot we're standing on.
+        public void WorldUpdated()
+        {
+            if (perch == IntPtr.Zero || window == null || !window.Visible || dragging || state == K.Held || state == K.Jump || state == K.Fall) return;
+            var all = GetLedges().FindAll(l => l.Id == perch);
+            if (all.Count == 0) { FallOff(); return; }
+            var f = all[0].Frame;
+            int dx = f.Left - perchFrame.Left;
+            bool moved = dx != 0 || f.Top != perchFrame.Top;
+            perchFrame = f;
+            if (moved)
+            {
+                posX += dx;
+                if (state == K.Walk) { walkFromX += dx; walkTarget += dx; }
+                if (dx != 0) Log(Species.Name + ": rides along with window " + perch + " (dx " + dx + ")");
+            }
+            double c = (state == K.Walk ? WalkX(U.Now) : posX) + W / 2.0, m = 2 * Dpi;
+            var on = all.FindIndex(l => c >= l.X0 - m && c <= l.X1 + m);
+            if (on < 0) { FallOff(); return; }
+            double top = LedgeTop(all[on]);
+            if (moved || Math.Abs(top - posY) > 0.5)
+            {
+                posY = top;
+                Place(0, false);
+            }
+        }
+
+        private void FallOff()
+        {
+            Log(Species.Name + ": window " + perch + " gone or covered, falls off");
+            if (state == K.Walk) StopWalk();
+            perch = IntPtr.Zero;
+            climbTarget = null;
+            vy = 0;
+            Enter(K.Fall, 0);
+            Schedule(1.0 / 30);
+        }
+
+        /// Landing on a window gives it a tiny bounce (only with "Nudge windows" on, and only while
+        /// you're not using the mouse or keyboard).
+        private void LandedBump(Ledge l)
+        {
+            if (!Settings.C.petsNudgeWindows || Native.IdleSeconds < 2) return;
+            int d = (int)Math.Max(2, U.R(4 * Dpi));
+            if (!Native.MoveWindowBy(l.Id, 0, d)) return;
+            var t = new Timer { Interval = 160 };
+            t.Tick += (s, e) => { t.Stop(); t.Dispose(); Native.MoveWindowBy(l.Id, 0, -d); };
+            t.Start();
+        }
+
+        // Chasing the pointer
+
+        private bool PointerInReach()
+        {
+            var d = ScreenUnderPet();
+            if (!d.Bounds.Contains(pointer)) return false;
+            return FloorY() - pointer.Y < H * (followingFriend ? 5 : 1.8) && Math.Abs(pointer.X - (posX + W / 2.0)) < 520 * Dpi;
+        }
+
+        private bool CanChase(double now) =>
+            Settings.C.petsChasePointer && feelsPlayful && (now > nextChase || pointerDemo) && perch == IntPtr.Zero && !directed && playRounds == 0 && !dragging &&
+            now > chaseCooldown && now - pointerMovedAt < 0.6 && PointerInReach() && !PointerOnBody;
+
+        /// The pointer is on the pet itself: you're about to stroke it, so it shouldn't run off.
+        private bool PointerOnBody
+        {
+            get
+            {
+                double m = 4 * Dpi;
+                return pointer.X >= posX - m && pointer.X <= posX + W + m && pointer.Y >= posY - H - m && pointer.Y <= posY + m   /* posY = the feet */;
+            }
+        }
+
+        /// Mostly they let the pointer pass; about one visit in three looks like a toy.
+        private void NoticePointer(double now)
+        {
+            if (!PointerInReach()) return;
+            if (now - pointerLastNear > 3) feelsPlayful = pointerDemo || U.Rng.Next(3) == 0;
+            pointerLastNear = now;
+        }
+
+        /// Just been petted and the hand is leaving: often they trot after it for a few seconds.
+        private bool WantsMore(double now)
+        {
+            followingFriend = true;
+            bool yes = Settings.C.petsChasePointer && perch == IntPtr.Zero && !dragging && now - pointerMovedAt < 4 &&
+                       !PointerOnBody && PointerInReach() && U.Rng.NextDouble() < 0.65;
+            followingFriend = false;
+            return yes;
+        }
+
+        private void StartChase(double now, bool followUp = false)
+        {
+            feelsPlayful = false;
+            followingFriend = followUp;
+            chaseLimit = followUp ? U.Rand(3, 5) : (pointerDemo ? 25 : 8);
+            nextChase = now + U.Rand(90, 240);
+            chaseStart = now;
+            pointerAwaySince = null;
+            lastPounce = now;
+            Spawn(followUp ? 'h' : 'b', 1);
+            Log(Species.Name + (followUp ? ": trots after you for a bit" : ": starts chasing the pointer"));
+            Enter(K.Chase, 30);
+        }
+
+        private void TickChase(double now, double dt)
+        {
+            bool near = PointerInReach();
+            if (near) pointerAwaySince = null; else if (!pointerAwaySince.HasValue) pointerAwaySince = now;
+            if (pointerAwaySince.HasValue && now - pointerAwaySince.Value > 1.2) { EndChase(now, false); return; }
+            if (now - chaseStart > chaseLimit) { EndChase(now, false); return; }
+            double centre = posX + W / 2.0;
+            bool onBody = PointerOnBody;     // hold still to be stroked
+            if (!onBody && Math.Abs(pointer.X - centre) > 8 * Dpi) facingRight = pointer.X > centre;
+            double dx = pointer.X - (posX + NoseOffset(facingRight));
+            chaseMoving = false;
+            if (!near) return;
+            if (!onBody && Math.Abs(dx) > 10 * Dpi && now >= pounceUntil)
+            {
+                double step = Math.Min(Math.Abs(dx), Species.WalkSpeed * 3.2 * Dpi * dt);
+                var b = FloorBounds();
+                double nx = U.Clamp(posX + (dx > 0 ? step : -step), b.lo, b.hi);
+                walked += Math.Abs(nx - posX);
+                chaseMoving = Math.Abs(nx - posX) > 0.3;
+                posX = nx;
+            }
+            else if (onBody || Math.Abs(dx) <= 10 * Dpi)
+            {
+                // Caught up: pounce now and then, or curl up next to a pointer that stays put.
+                if (now - pointerMovedAt > 2.6) { EndChase(now, true); return; }
+                if (now - lastPounce > 1.1 && now - lastStroke > 0.8 && FloorY() - pointer.Y < H * 1.1)
+                {
+                    lastPounce = now;
+                    pounceUntil = now + 0.5;
+                    hopStart = now;
+                    Log(Species.Name + ": pounces");
+                    if (U.Rng.Next(4) == 0) Speak();
+                }
+            }
+        }
+
+        private void EndChase(double now, bool sleepy)
+        {
+            chaseCooldown = pointerDemo ? now + 4 : now + U.Rand(25, 60);
+            chaseMoving = false;
+            followingFriend = false;
+            Log(Species.Name + ": stops chasing" + (sleepy ? ", curls up next to the pointer" : ""));
+            if (sleepy)
+            {
+                napHearts = true;
+                Enter(K.Sleep, U.Rand(8, 14));
+            }
+            else
+            {
+                Heart();
+                Enter(K.Sit, U.Rand(3, 6));
+            }
+        }
+
+        // Nudging windows
+
+        /// A window whose bottom reaches down to where we walk, with room to stand beside it.
+        private (TrackedWindow win, bool right)? NudgeCandidate()
+        {
+            var d = ScreenUnderPet();
+            double fy = FloorY();
+            var fb = FloorBounds();
+            foreach (var win in GetWindows())
+            {
+                var f = win.Frame;
+                if (win.Maximized || win.Topmost || f.Width < 160 * Dpi || f.Width >= d.Bounds.Width - 4) continue;
+                if (f.Bottom < fy - H * 0.8 || f.Top > fy - H * 0.5 || !f.IntersectsWith(d.Bounds)) continue;
+                bool right = posX + W / 2.0 < f.Left + f.Width / 2.0;
+                double standX = right ? f.Left - PushOffset(true) : f.Right - PushOffset(false);
+                if (standX < fb.lo || standX > fb.hi) continue;
+                if (right ? f.Right + 24 * Dpi >= d.Bounds.Right : f.Left - 24 * Dpi <= d.Bounds.Left) continue;
+                return (win, right);
+            }
+            return null;
+        }
+
+        private double PushOffset(bool right) => (right ? Species.PushColumn : Species.CanvasW - Species.PushColumn) * scale;
+
+        private const int Shoves = 4;
+        private const double ShoveTime = 0.6;
+
+        private void StartPush()
+        {
+            if (!nudgeTarget.HasValue || Native.IdleSeconds < 2.5) { nudgeTarget = null; Enter(K.Sit, 3); return; }
+            facingRight = nudgeTarget.Value.right;
+            pushed = 0;
+            pushTotal = (int)U.R(U.Rand(10, 20) * Dpi);
+            Log(Species.Name + ": pushes window " + nudgeTarget.Value.id + (facingRight ? " right" : " left") + " by " + pushTotal + " px");
+            Enter(K.Push, Shoves * ShoveTime + 0.3);
+        }
+
+        /// Leaning in, or pushing? Each shove is a short breather and then a smooth push.
+        private (int index, double push) ShovePhase(double now)
+        {
+            double t = Math.Max(0, now - stateStart);
+            int k = (int)(t / ShoveTime);
+            if (k >= Shoves) return (Shoves, 0);
+            return (k, Math.Max(0, (t - k * ShoveTime) / ShoveTime - 0.4) / 0.6);
+        }
+
+        /// Four smooth shoves, 10-20 points in all, the pet stepping along with the window. It stops the
+        /// moment you touch the mouse or keyboard, or if the window won't move.
+        private void TickPush(double now)
+        {
+            if (nudgeTarget is var t && t.HasValue)
+            {
+                var (k, p) = ShovePhase(now);
+                double eased = p * p * (3 - 2 * p);
+                int step = Math.Min(pushTotal, (int)U.R(pushTotal * (k + eased) / Shoves)) - pushed;
+                if (step >= 1)
+                {
+                    int dx = t.Value.right ? step : -step;
+                    if (Native.IdleSeconds < 0.5 || !Native.MoveWindowBy(t.Value.id, dx, 0))
+                    {
+                        nudgeTarget = null;
+                        Enter(K.Sit, U.Rand(2, 4));
+                        return;
+                    }
+                    pushed += step;
+                    posX += dx;
+                }
+            }
+            if (now > stateUntil)
+            {
+                nudgeTarget = null;
+                Heart();
+                Enter(K.Sit, U.Rand(3, 6));
+            }
         }
 
         // Yarn ball
@@ -640,10 +1129,35 @@ namespace SnowyCat
             var b0 = Bounds();
             double dpi = Dpi;
 
+            // Where the pointer is (or a pretend one with --pointer-demo).
+            var np = Native.Cursor;
+            Point cur = new Point(np.X, np.Y);
+            if (pointerDemo)
+            {
+                var d = ScreenUnderPet();
+                cur = now % 16 < 11 ? new Point((int)(d.Bounds.Left + d.Bounds.Width / 2 + 380 * dpi * Math.Sin(now * 0.7)), (int)(FloorY() - 30 * dpi)) : pointer;
+            }
+            bool pointerMoved = cur != pointer;
+            if (pointerMoved) pointerMovedAt = now;
+            pointer = cur;
+            NoticePointer(now);
+            // Rolled over, we're flatter than before: strokes where we just sat still count.
+            if (state == K.Purr && pointerMoved && PointerOnBody) stateUntil = Math.Max(stateUntil, now + 2.2);
+
             switch (state)
             {
                 case K.Sit:
-                    if (now > stateUntil && !directed) DecideNext();
+                    if (CanChase(now) && U.Rng.NextDouble() < 0.3) StartChase(now);
+                    else if (now > stateUntil && !directed) DecideNext();
+                    break;
+                case K.Jump:
+                    TickJump(now);
+                    break;
+                case K.Chase:
+                    TickChase(now, dt);
+                    break;
+                case K.Push:
+                    TickPush(now);
                     break;
                 case K.Walk:
                     walked = Math.Abs(WalkX(now) - walkFromX);
@@ -652,12 +1166,16 @@ namespace SnowyCat
                         posX = walkTarget;
                         state = K.Sit;          // stop walking first so Enter doesn't re-read the walk
                         running = false;
-                        if (destination.HasValue) Arrive();
+                        if (climbTarget.HasValue) { var ct = climbTarget.Value; climbTarget = null; StartJump(ct); }
+                        else if (nudgeTarget.HasValue) StartPush();
+                        else if (destination.HasValue) Arrive();
                         else if (playRounds > 0) Enter(K.Crouch, U.Rand(0.7, 1.4));
                         else if (goingToNap)
                         {
                             goingToNap = false;
-                            var fire = Fireplace?.VisibleFrame;
+                            Rectangle? fire = null;
+                            foreach (var r in new[] { Fireplace?.VisibleFrame, Tree?.VisibleFrame })
+                                if (r.HasValue && (!fire.HasValue || Math.Abs(r.Value.X + r.Value.Width / 2.0 - posX) < Math.Abs(fire.Value.X + fire.Value.Width / 2.0 - posX))) fire = r;
                             if (fire.HasValue) facingRight = fire.Value.Left + fire.Value.Width / 2.0 > posX + W / 2.0;
                             Enter(K.Sleep, U.Rand(40, 90));
                         }
@@ -670,7 +1188,12 @@ namespace SnowyCat
                     else if (now - lastParticle > 1.8) Spawn('z', 1);
                     break;
                 case K.Purr:
-                    if (now > stateUntil) Enter(K.Sit, U.Rand(3, 6));
+                    if (now > pettingUntil) NextPettingMove(now);
+                    if (now > stateUntil)
+                    {
+                        if (WantsMore(now)) StartChase(now, true); else Enter(K.Sit, U.Rand(3, 6));
+                        break;
+                    }
                     if (now - lastParticle > 0.5) Spawn('h', 1);
                     Sound.SetPurring(state == K.Purr, c.petVolume);
                     break;
@@ -715,9 +1238,18 @@ namespace SnowyCat
                 case K.Held:
                     break;
                 case K.Fall:
+                    double before = posY;
                     vy += 2400 * dpi * dt;
                     posY += vy * dt;
                     double g = Ground();
+                    // Dropped (or fell) onto a window top on the way down: land there.
+                    if (c.petsClimbWindows && perch == IntPtr.Zero && LedgeBelow(before, posY) is Ledge lb)
+                    {
+                        PerchOn(lb);
+                        Log(Species.Name + ": dropped onto window " + lb.Id);
+                        g = LedgeTop(lb);
+                        LandedBump(lb);
+                    }
                     if (posY >= g)
                     {
                         posY = g;
@@ -729,7 +1261,7 @@ namespace SnowyCat
             }
 
             // Keep on screen horizontally (e.g. after the taskbar or resolution changes).
-            if (!dragging && state != K.Fall && state != K.Walk)
+            if (!dragging && state != K.Fall && state != K.Walk && state != K.Jump)
             {
                 var b = Bounds();
                 posX = U.Clamp(posX, b.lo, b.hi);
@@ -748,7 +1280,8 @@ namespace SnowyCat
             double hop = hopping ? 14 * Math.Sin(Math.PI * (now - hopStart) / 0.34) * scale / 2.5 : 0;
             Place(hop, redraw);
 
-            if (state == K.Fall || state == K.Held || hopping || now - hopStart < 0.4) Schedule(1.0 / 30);
+            if (state == K.Fall || state == K.Held || state == K.Jump || state == K.Chase || hopping || now - hopStart < 0.4) Schedule(1.0 / 30);
+            else if (state == K.Push) Schedule(1.0 / 30);
             else if (state == K.Walk) Schedule(1.0 / 30);
             else if (ballRoll.HasValue) Schedule(1.0 / 30);
             else if (state == K.Crouch || state == K.Swat) Schedule(1.0 / 12);
@@ -815,26 +1348,54 @@ namespace SnowyCat
         private bool Render(double now, bool force)
         {
             PetAction action;
+            int? forced = null;
             switch (state)
             {
                 case K.Sit: action = PetAction.Sit; break;
                 case K.Walk: action = running ? PetAction.Run : PetAction.Walk; break;
                 case K.Sleep: action = PetAction.Sleep; break;
-                case K.Purr: action = PetAction.Purr; break;
+                case K.Purr: action = petting; break;
                 case K.Meow: action = PetAction.Meow; break;
                 case K.Held: action = PetAction.Held; break;
                 case K.Fall: action = PetAction.Fall; break;
                 case K.Stretch: action = PetAction.Stretch; break;
                 case K.Crouch: action = PetAction.Crouch; break;
                 case K.Swat: action = PetAction.Swat; break;
+                case K.Jump:
+                    if (jumpPlan is Jump j && now - j.Start < j.Prep) { action = PetAction.Crouch; forced = 0; }
+                    else
+                    {
+                        action = PetAction.Run;
+                        if (jumpPlan is Jump jj)
+                        {
+                            double u = U.Clamp((now - jj.Start - jj.Prep) / jj.Dur, 0, 1);
+                            // screen y grows downwards: going up while this is negative
+                            forced = (jj.ToY - jj.FromY) - jj.Height * 4 * (1 - 2 * u) < 0 ? 0 : 2;
+                        }
+                        else forced = 2;
+                    }
+                    break;
+                case K.Chase:
+                    if (now < pounceUntil)
+                    {
+                        action = IsDog ? PetAction.Bow : (IsBear ? PetAction.Meow : PetAction.Swat);
+                        forced = now - lastPounce < 0.2 ? 0 : 1;
+                    }
+                    else action = chaseMoving ? PetAction.Run : PetAction.Stand;
+                    break;
+                case K.Push:
+                    action = PetAction.Push;
+                    forced = ShovePhase(now).push > 0 ? 1 : 0;
+                    break;
                 default: action = poseAction; break;
             }
             var anim = Species.Animations.TryGetValue(action, out var a) ? a : new PetAnimation(1, 1);
             int frame;
-            if (action == PetAction.Walk) frame = (int)(walked / (5 * scale)) % anim.Frames;
+            if (forced.HasValue) frame = forced.Value % anim.Frames;
+            else if (action == PetAction.Walk) frame = (int)(walked / (5 * scale)) % anim.Frames;
             else if (action == PetAction.Run) frame = (int)(walked / (6 * scale)) % anim.Frames;
             else if (action == PetAction.Swat) frame = Math.Min(anim.Frames - 1, (int)((now - stateStart) * anim.Fps));
-            else frame = (int)((now - stateStart) * anim.Fps) % anim.Frames;
+            else frame = (int)((now - (state == K.Purr ? pettingStart : stateStart)) * anim.Fps) % anim.Frames;
             var mods = new PetMods
             {
                 Blink = action == PetAction.Sit && now < blinkUntil,

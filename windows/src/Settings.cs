@@ -9,7 +9,7 @@ namespace SnowyCat
     internal enum FireplaceStyle { Brick, Stone, Stove }
 
     /// All user-adjustable options, with their first-run defaults.
-    /// The Windows build starts gently: light snow only, no fireplace, no pets.
+    /// The Windows build starts with snow and window lights only: no fireplace, no pets.
     internal sealed class Config
     {
         // Master
@@ -17,19 +17,26 @@ namespace SnowyCat
 
         // Falling snow
         public bool fallingSnow = true;
-        public double intensity = 0.2;          // 0…1
-        public double flakeSize = 0.5;          // 0…1
+        public double intensity = 1;            // 0…1 (plenty of fine flakes)
+        public double flakeSize = 0.06;         // 0…1 (small flakes)
         public double wind = 0.15;              // -1…1
+
+        public FlakeLook flakeLook = FlakeLook.Powder;
+        public double flakeStrength = 0.5;      // 0…1 (how well they show on white)
 
         // Snow on windows
         public bool snowOnWindows = true;
         public double windowSnowDepth = 14;     // points
-        public double accumulation = 0.5;       // 0…1
+        public double accumulation = 1;       // 0…1
         public bool shakeToKnockOff = true;
+        public ShakeStyle shakeStyle = ShakeStyle.Chunks;   // how it falls
+
+        public SnowTint snowTint = SnowTint.White;
+        public SnowEdge snowEdge = SnowEdge.Halo;   // what sets settled snow apart from a white window
 
         // Snow on the ground (on top of the taskbar / bottom of each screen)
         public bool snowOnGround = true;
-        public double groundDepth = 34;         // points
+        public double groundDepth = 20;         // points
 
         // Fireplace
         public bool fireplace = false;
@@ -40,6 +47,29 @@ namespace SnowyCat
         public double fireplaceX = double.NaN;  // top-left, screen pixels (NaN = default spot)
         public double fireplaceY = double.NaN;
 
+        // Christmas tree
+        public bool christmasTree = false;
+        public TreeStyle treeStyle = TreeStyle.Classic;
+        public double treeSize = 4;             // points per art pixel
+        public bool treeOnTop = true;
+        public double treeX = double.NaN;       // top-left, screen pixels (NaN = default spot)
+        public double treeY = double.NaN;
+
+        // Christmas lights on windows
+        public bool windowLights = true;
+        public bool lightsActiveOnly = true;    // only on the window in use
+        public bool lightsString = false;       // one string for the whole screen, in the snow along the bottom
+        public LightStyle lightsStyle = LightStyle.Globes;
+        public LightPlace lightsPlace = LightPlace.Tuck;
+        public LightBlink lightsBlink = LightBlink.Twinkle;
+        public double lightsX = 64;             // width of one swag, or the space between lights in the snow, points
+        public double lightsY = 3;              // how low they hang, points
+        public double lightsCount = 1;          // lights on each swag
+        public double lightsSize = 1.1;         // points per art unit (a light is 8 tall)
+        public bool lightsGlow = true;
+        public bool lightsOutline = false;
+        public bool lightsFade = true;          // fade while the pointer is near
+
         // Pets
         public bool blackCat = false;           // Mochi
         public bool brownCat = false;           // Waffles
@@ -49,6 +79,9 @@ namespace SnowyCat
         public double petSize = 2.5;            // points per art pixel
         public double petVolume = 0.4;          // 0…1
         public bool catSleepsByFire = true;
+        public bool petsChasePointer = true;    // run after the mouse pointer when it comes down near them
+        public bool petsNudgeWindows = false;   // gently push windows that reach the taskbar
+        public bool petsClimbWindows = false;   // demo: jump up onto low windows and walk along their tops
 
         // General
         public bool pauseInFullScreen = true;
@@ -132,6 +165,8 @@ namespace SnowyCat
                 }
             }
             catch { }
+            // The drift used to be 34 points by default, which was too much: bring untouched settings along.
+            if (c.groundDepth == 34) c.groundDepth = new Config().groundDepth;
             return c;
         }
 

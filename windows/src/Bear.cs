@@ -14,8 +14,10 @@ namespace SnowyCat
         public int CanvasH => 44;
         public double SizeFactor => 1.12;
         public int NoseColumn => 44;
+        public int PushColumn => 39;
         public double WalkSpeed => 34;
-        public HashSet<PetAction> Tricks { get; } = new HashSet<PetAction> { PetAction.Honey, PetAction.Wave, PetAction.LookUp, PetAction.Roll };
+        public HashSet<PetAction> Tricks { get; } = new HashSet<PetAction> { PetAction.Honey, PetAction.Wave, PetAction.LookUp, PetAction.Roll, PetAction.Glass };
+        public PetAction[] Petting { get; } = { PetAction.Purr, PetAction.Nuzzle, PetAction.Roll, PetAction.Wave };
         public PetVoice Voice { get; } = new PetVoice { MeowPitch = 190, MeowLength = 0.55, PurrRate = 2.2, Kind = VoiceKind.Bear };
 
         public uint[] Palette { get; } = PixelGrid.MakePalette(new Dictionary<char, uint>
@@ -56,6 +58,9 @@ namespace SnowyCat
             [PetAction.LookUp] = new PetAnimation(2, 2.5),
             [PetAction.Hug] = new PetAnimation(2, 1.6),
             [PetAction.Offer] = new PetAnimation(2, 1.5),
+            [PetAction.Nuzzle] = new PetAnimation(2, 2),
+            [PetAction.Glass] = new PetAnimation(4, 1.5),
+            [PetAction.Push] = new PetAnimation(2, 2),
         };
 
         private const string Fur = "BHDLlIRrQp";
@@ -77,15 +82,29 @@ namespace SnowyCat
                 case PetAction.Run: return Running(f % 4);
                 case PetAction.Sleep:
                 case PetAction.Sploot: return Sleeping(f % 2 == 1);
-                case PetAction.Roll: return Rolling(f % 2 == 1);
+                case PetAction.Roll:
+                case PetAction.Belly: return Rolling(f % 2 == 1);
+                case PetAction.Knead: return Sitting(Eyes.Happy, Mouth.Smile, false, f % 2 == 0 ? -1 : 1, blush: true);
+                case PetAction.Nuzzle:      // paws on his cheeks, a little bashful
+                    return Sitting(Eyes.Happy, Mouth.Smile, f % 2 == 1, f % 2 == 0 ? 0 : 1, blush: true, arms: Arms.Cheeks);
                 case PetAction.Nibble: return Licking(f % 2 == 1);
                 case PetAction.Startle: return Startled(f % 2 == 1);
-                case PetAction.Hug: return Upright(true, f % 2 == 1);
+                case PetAction.Hug:
+                case PetAction.Push: return Upright(true, f % 2 == 1);
                 case PetAction.Offer: return Upright(false, f % 2 == 1);
                 case PetAction.Bow:
                 case PetAction.Crouch:
                 case PetAction.Swat:
                 case PetAction.Stretch: return Stretching(f % 2 == 1);
+                case PetAction.Glass:
+                {
+                    var g = Sitting(f % 4 == 3 ? Eyes.Happy : Eyes.Open, f % 4 == 3 ? Mouth.Open : Mouth.Smile, false, 0,
+                                    blush: true, arms: Arms.None, standing: true);
+                    double l = f % 4 == 1 ? 2.5 : 0, r = f % 4 == 2 ? 2.5 : 0;
+                    g.ScreenPaw((6.5, 28.5 - l), (13.5, 32.5), 'B', 'B', 'L');
+                    g.ScreenPaw((39.5, 28.5 - r), (32.5, 32.5), 'B', 'B', 'L');
+                    return g;
+                }
                 case PetAction.Held: return Held(false, f % 2);
                 case PetAction.Fall: return Held(true, 0);
             }
@@ -96,7 +115,7 @@ namespace SnowyCat
 
         private enum Eyes { Open, Closed, Happy, Wide, Up }
         private enum Mouth { Smile, Open, Tongue, Lick, O }
-        private enum Arms { Rest, Rawr, RawrHigh, Pot, PotDip, PotLick, Wave, WaveHigh }
+        private enum Arms { Rest, Rawr, RawrHigh, Pot, PotDip, PotLick, Wave, WaveHigh, Cheeks, None }
 
         /// A filled blob with its own dark ring, so overlapping parts stay readable.
         private static void Blob(PixelGrid g, double cx, double cy, double rx, double ry, char ch = 'B', int clipBottom = int.MaxValue)
@@ -222,6 +241,10 @@ namespace SnowyCat
                     Limb(g, new[] { (cx - 10, 29.0), (cx - 14, 25 - up), (cx - 13, 21 - up) }, 2.6);
                     Limb(g, new[] { (cx + 10, 29.0), (cx + 14, 25 - up), (cx + 13, 21 - up) }, 2.6);
                     break;
+                case Arms.Cheeks:
+                    Limb(g, new[] { (cx - 10, 30.0), (cx - 14.5, 28.0), (cx - 11 + s, 24.0) }, 2.5);
+                    Limb(g, new[] { (cx + 10, 30.0), (cx + 14.5, 28.0), (cx + 11 + s, 24.0) }, 2.5);
+                    break;
                 case Arms.Pot:
                 case Arms.PotDip:
                 case Arms.PotLick:
@@ -241,6 +264,13 @@ namespace SnowyCat
             Scarf(g, cx + s * 0.5, 28.6, scarfFlip);
             switch (arms)
             {
+                case Arms.Cheeks:
+                    foreach (double px in new[] { cx - 10 + s, cx + 10 + s })
+                    {
+                        Blob(g, px, 23, 2.6, 2.4);
+                        g[(int)px - 1, 22] = 'H';
+                    }
+                    break;
                 case Arms.PotDip: g.Ellipse(cx + 1.5, 31, 2, 1.6, 'Y'); break;
                 case Arms.PotLick: g.Ellipse(cx + 2.5, 26.5, 1.6, 1.2, 'Y'); break;
                 case Arms.Wave:

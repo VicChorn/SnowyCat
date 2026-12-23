@@ -11,8 +11,10 @@ struct Bear: PetSpecies {
     let canvasSize = (w: 46, h: 44)
     let sizeFactor = 1.12
     let noseColumn = 44
+    let pushColumn = 39
     let walkSpeed = 34.0
-    let tricks: Set<PetAction> = [.honey, .wave, .lookUp, .roll]
+    let tricks: Set<PetAction> = [.honey, .wave, .lookUp, .roll, .glass]
+    let petting: [PetAction] = [.purr, .nuzzle, .roll, .wave]
     let voice = PetVoice(meowPitch: 190, meowLength: 0.55, purrRate: 2.2, kind: .bear)
 
     let palette: [Character: UInt32] = [
@@ -51,6 +53,9 @@ struct Bear: PetSpecies {
         .lookUp: PetAnimation(frames: 2, fps: 2.5),
         .hug: PetAnimation(frames: 2, fps: 1.6),
         .offer: PetAnimation(frames: 2, fps: 1.5),
+        .nuzzle: PetAnimation(frames: 2, fps: 2),
+        .glass: PetAnimation(frames: 4, fps: 1.5),
+        .push: PetAnimation(frames: 2, fps: 2),
     ]
 
     private static let fur: Set<Character> = ["B", "H", "D", "L", "l", "I", "R", "r", "Q", "p"]
@@ -69,12 +74,22 @@ struct Bear: PetSpecies {
         case .stand: return walking(0, happy: true, scarfFlip: f % 2 == 1)
         case .run: return running(f % 4)
         case .sleep, .sploot: return sleeping(breathe: f % 2 == 1)
-        case .roll: return rolling(f % 2 == 1)
+        case .roll, .belly: return rolling(f % 2 == 1)
+        case .knead: return sitting(eyes: .happy, mouth: .smile, ear: false, sway: f % 2 == 0 ? -1 : 1, blush: true)
+        case .nuzzle:      // paws on his cheeks, a little bashful
+            return sitting(eyes: .happy, mouth: .smile, ear: f % 2 == 1, sway: f % 2 == 0 ? 0 : 1, blush: true, arms: .cheeks)
         case .nibble: return licking(f % 2 == 1)
         case .startle: return startled(f % 2 == 1)
-        case .hug: return upright(arms: .hug, alt: f % 2 == 1)
+        case .hug, .push: return upright(arms: .hug, alt: f % 2 == 1)
         case .offer: return upright(arms: .offer, alt: f % 2 == 1)
         case .bow, .crouch, .swat, .stretch: return stretching(f % 2 == 1)
+        case .glass:
+            var g = sitting(eyes: f % 4 == 3 ? .happy : .open, mouth: f % 4 == 3 ? .open : .smile, ear: false, sway: 0,
+                            blush: true, arms: .none, standing: true)
+            let (l, r) = [(0.0, 0.0), (2.5, 0), (0, 2.5), (0.0, 0.0)][f % 4]
+            g.screenPaw(at: (6.5, 28.5 - l), from: (13.5, 32.5), fur: "B", paw: "B", pad: "L")
+            g.screenPaw(at: (39.5, 28.5 - r), from: (32.5, 32.5), fur: "B", paw: "B", pad: "L")
+            return g
         case .held: return held(scared: false, swing: f % 2)
         case .fall: return held(scared: true, swing: 0)
         }
@@ -84,7 +99,7 @@ struct Bear: PetSpecies {
 
     private enum Eyes { case open, closed, happy, wide, up }
     private enum Mouth { case smile, open, tongue, lick, o }
-    private enum Arms { case rest, rawr, rawrHigh, pot, potDip, potLick, wave, waveHigh }
+    private enum Arms { case rest, rawr, rawrHigh, pot, potDip, potLick, wave, waveHigh, cheeks, none }
 
     /// A filled blob with its own dark ring, so overlapping parts stay readable.
     private func blob(_ g: inout PixelGrid, _ cx: Double, _ cy: Double, _ rx: Double, _ ry: Double, _ ch: Character = "B",
@@ -195,6 +210,7 @@ struct Bear: PetSpecies {
         for y in 30...34 { g.paint(Int(cx - 11 + s * 0.5), y, "H", onlyOver: ["B"]) }
         // arms
         switch arms {
+        case .none: break
         case .rest:
             limb(&g, [(cx - 10, 28), (cx - 11, 33), (cx - 8.5, 36)], 2.6)
             limb(&g, [(cx + 10, 28), (cx + 11, 33), (cx + 8.5, 36)], 2.6)
@@ -202,6 +218,9 @@ struct Bear: PetSpecies {
             let up = arms == .rawrHigh ? 1.5 : 0
             limb(&g, [(cx - 10, 29), (cx - 14, 25 - up), (cx - 13, 21 - up)], 2.6)
             limb(&g, [(cx + 10, 29), (cx + 14, 25 - up), (cx + 13, 21 - up)], 2.6)
+        case .cheeks:
+            limb(&g, [(cx - 10, 30), (cx - 14.5, 28), (cx - 11 + s, 24)], 2.5)
+            limb(&g, [(cx + 10, 30), (cx + 14.5, 28), (cx + 11 + s, 24)], 2.5)
         case .pot, .potDip, .potLick:
             honeyPot(&g, x: cx, y: 35.5, dip: arms == .potDip)
             limb(&g, [(cx - 10, 28), (cx - 10, 33), (cx - 5.5, 35)], 2.4)
@@ -223,6 +242,11 @@ struct Bear: PetSpecies {
         scarf(&g, cx: cx + s * 0.5, y: 28.6, flip: scarfFlip)
         // paws (after the scarf so a raised paw is in front of it)
         switch arms {
+        case .cheeks:
+            for px in [cx - 10 + s, cx + 10 + s] {
+                blob(&g, px, 23, 2.6, 2.4)
+                g[Int(px) - 1, 22] = "H"
+            }
         case .potDip: g.ellipse(cx + 1.5, 31, 2, 1.6, "Y")
         case .potLick: g.ellipse(cx + 2.5, 26.5, 1.6, 1.2, "Y")
         case .wave, .waveHigh:

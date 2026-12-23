@@ -99,6 +99,32 @@ struct PixelGrid {
         }}
     }
 
+    /// Tilts a front view's head: rows slide sideways, by three pixels at the
+    /// ears (above `top`) down to one just above `neck`.
+    func leaning(_ dir: Int, top: Int, neck: Int) -> PixelGrid {
+        guard dir != 0 else { return self }
+        var out = self
+        for y in 0..<min(neck, h) {
+            let d = dir * (y < top ? 3 : (y < (top + neck) / 2 ? 2 : 1))
+            for x in 0..<w { out[x, y] = self[x - d, y] }
+        }
+        return out
+    }
+
+    /// A front paw pressed flat against the inside of the screen: arm, paw, big pad and three toe beans.
+    mutating func screenPaw(at p: (Double, Double), from shoulder: (Double, Double), fur: Character, paw: Character, pad: Character) {
+        stroke([shoulder, p], radius: 2.8, "K")
+        stroke([shoulder, p], radius: 1.8, fur)
+        ellipse(p.0, p.1, 4.4, 4.2, "K")
+        ellipse(p.0, p.1, 3.4, 3.2, paw)
+        let x = Int(p.0), y = Int(p.1)
+        stamp([".b.b.".replacingOccurrences(of: "b", with: String(pad)),
+               ".....",
+               ".bbb.".replacingOccurrences(of: "b", with: String(pad)),
+               ".bbb.".replacingOccurrences(of: "b", with: String(pad))], at: x - 2, y - 2)
+        self[x - 3, y] = pad; self[x + 3, y] = pad
+    }
+
     func image(_ palette: [Character: UInt32], alpha: [Character: Double] = [:]) -> CGImage {
         var bytes = [UInt8](repeating: 0, count: w * h * 4)
         for i in 0..<(w * h) {

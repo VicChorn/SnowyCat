@@ -23,6 +23,7 @@ final class FireplaceWindow: NSWindow {
 final class FireplaceView: NSView {
     let sprite = CALayer()
     var onMoved: () -> Void = {}
+    var onDrag: () -> Void = {}
     var menuProvider: () -> NSMenu? = { nil }
     private var dragStart: (mouse: NSPoint, origin: NSPoint)?
 
@@ -54,6 +55,7 @@ final class FireplaceView: NSView {
         let p = NSEvent.mouseLocation
         window.setFrameOrigin(NSPoint(x: (start.origin.x + p.x - start.mouse.x).rounded(),
                                       y: (start.origin.y + p.y - start.mouse.y).rounded()))
+        onDrag()
     }
 
     override func mouseUp(with event: NSEvent) {

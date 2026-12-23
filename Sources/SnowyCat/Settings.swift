@@ -9,19 +9,26 @@ struct SnowConfig: Codable, Equatable {
 
     // Falling snow
     var fallingSnow = true
-    var intensity: Double = 0.45      // 0…1
-    var flakeSize: Double = 0.5       // 0…1
+    var intensity: Double = 1         // 0…1 (plenty of fine flakes)
+    var flakeSize: Double = 0.06      // 0…1 (small flakes)
     var wind: Double = 0.15           // -1…1
+
+    var flakeLook = FlakeLook.powder
+    var flakeStrength: Double = 0.5   // 0…1 (how well they show on white)
 
     // Snow on windows
     var snowOnWindows = true
     var windowSnowDepth: Double = 14  // points
-    var accumulation: Double = 0.5    // 0…1 (how fast snow piles up)
+    var accumulation: Double = 1      // 0…1 (how fast snow piles up)
     var shakeToKnockOff = true
+    var shakeStyle = ShakeStyle.chunks   // how it falls
+
+    var snowTint = SnowTint.white
+    var snowEdge = SnowEdge.halo      // what sets settled snow apart from a white window
 
     // Snow on the ground (bottom of each screen)
     var snowOnGround = true
-    var groundDepth: Double = 34      // points
+    var groundDepth: Double = 20      // points
 
     // Fireplace
     var fireplace = true
@@ -32,15 +39,41 @@ struct SnowConfig: Codable, Equatable {
     var fireplaceX: Double? = nil       // bottom-left corner, global screen coordinates
     var fireplaceY: Double? = nil
 
+    // Christmas tree
+    var christmasTree = true
+    var treeStyle = TreeStyle.classic
+    var treeSize: Double = 4            // screen points per art pixel
+    var treeOnTop = true
+    var treeX: Double? = nil            // bottom-left corner, global screen coordinates
+    var treeY: Double? = nil
+
+    // Christmas lights on windows
+    var windowLights = true
+    var lightsString = false            // one string for the whole screen, in the snow along the bottom
+    var lightsStyle = LightStyle.globes
+    var lightsPlace = LightPlace.tuck
+    var lightsActiveOnly = true         // only on the window in use
+    var lightsBlink = LightBlink.twinkle
+    var lightsX: Double = 64            // width of one swag, or the space between lights in the snow, points
+    var lightsY: Double = 3             // how low they hang, points
+    var lightsCount: Double = 1         // lights on each swag
+    var lightsSize: Double = 1.1        // screen points per art unit (a light is 8 tall)
+    var lightsGlow = true
+    var lightsOutline = false
+    var lightsFade = true               // fade while the pointer is near
+
     // Pets
     var blackCat = true                 // Lana
     var brownCat = true                 // Tory
-    var corgi = true                    // Biscuit
-    var bear = true                     // Mishytka
+    var corgi = false                   // Biscuit
+    var bear = false                    // Mishytka
     var petsTogether = true             // cuddles when both are out
     var petSize: Double = 2.5           // screen points per art pixel
     var petVolume: Double = 0.4         // 0…1
     var catSleepsByFire = true
+    var petsChasePointer = true         // run after the mouse pointer when it comes down near them
+    var petsNudgeWindows = false        // gently push windows that reach the ground (needs Accessibility)
+    var petsClimbWindows = false        // demo: jump up onto low windows and walk along their tops
 
     // General
     var pauseInFullScreen = true
@@ -67,11 +100,19 @@ final class AppSettings: ObservableObject {
         let defaults = SnowConfig()
         guard
             let stored = UserDefaults.standard.data(forKey: key),
-            let storedDict = try? JSONSerialization.jsonObject(with: stored) as? [String: Any],
+            var storedDict = try? JSONSerialization.jsonObject(with: stored) as? [String: Any],
             let defaultData = try? JSONEncoder().encode(defaults),
             var merged = try? JSONSerialization.jsonObject(with: defaultData) as? [String: Any]
         else { return defaults }
+        // The lights were redrawn and moved off the tabs: start from their new look.
+        if storedDict["lightsGlow"] == nil { storedDict = storedDict.filter { !$0.key.hasPrefix("lights") } }
+        // Then they moved into the snow.
+        if storedDict["lightsActiveOnly"] == nil { for k in ["lightsPlace", "lightsX", "lightsY", "lightsCount", "lightsSize"] { storedDict[k] = nil } }
+        // Same for the snow, when its edges became a choice.
+        if storedDict["snowEdge"] == nil { for k in ["flakeLook", "flakeStrength", "snowTint"] { storedDict[k] = nil } }
         merged.merge(storedDict) { _, new in new }
+        // The drift used to be 34 points by default, which was too much: bring untouched settings along.
+        if (merged["groundDepth"] as? Double) == 34 { merged["groundDepth"] = defaults.groundDepth }
         guard
             let data = try? JSONSerialization.data(withJSONObject: merged),
             let config = try? JSONDecoder().decode(SnowConfig.self, from: data)

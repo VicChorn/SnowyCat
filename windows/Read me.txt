@@ -2,7 +2,7 @@ SnowyCat for Windows
 ====================
 
 Cozy winter for your desktop: gentle snow that piles up on your windows and on the
-taskbar. A crackling fireplace and four pets (Mochi, Waffles, Noodle and Mishytka the bear) are waiting
+taskbar. A crackling fireplace, a twinkling Christmas tree and four pets (Mochi, Waffles, Noodle and Mishytka the bear) are waiting
 in Settings if you want them.
 
 Needs Windows 10 or Windows 11. Nothing else to install.
@@ -27,9 +27,16 @@ small ^ arrow next to the clock.
 Things to try
 -------------
   - Grab a window by its title bar and shake it: the snow falls off.
+  - Small Christmas lights stand in the snow on top of the window you're using.
+    Change or switch them off in Settings, tab "Lights".
   - Close a window with snow on it and watch the snow tumble down.
   - Turn on a pet, then click it, pick it up and drop it, or stroke it with the mouse.
   - Drag the fireplace anywhere. Right-click it to change its style.
+  - Turn on the Christmas tree. When snow has settled on it, drag it quickly left and
+    right to shake the snow off.
+  - Bring the mouse pointer down near the pets: now and then one chases it.
+  - Too much snow? Settings > Snow has a height slider for windows and one for the
+    bottom of the screen.
 
 
 Good to know

@@ -56,7 +56,7 @@ namespace SnowyCat
         private readonly NotifyIcon tray;
         private SettingsForm settingsForm;
         private readonly Control marshal = new Control();
-        private readonly ToolStripMenuItem pauseItem, fireplaceItem, mochiItem, wafflesItem, noodleItem, bearItem;
+        private readonly ToolStripMenuItem pauseItem, fireplaceItem, treeItem, lightsItem, mochiItem, wafflesItem, noodleItem, bearItem;
 
         public TrayApp(EventWaitHandle showSignal)
         {
@@ -69,6 +69,8 @@ namespace SnowyCat
             Item(menu, "Shake it all off", () => overlay.ClearAllSnow());
             menu.Items.Add(new ToolStripSeparator());
             fireplaceItem = Item(menu, "Fireplace", () => Settings.Update(c => c.fireplace = !c.fireplace));
+            lightsItem = Item(menu, "Lights on windows", () => Settings.Update(c => c.windowLights = !c.windowLights));
+            treeItem = Item(menu, "Christmas tree", () => Settings.Update(c => c.christmasTree = !c.christmasTree));
             mochiItem = Item(menu, Cat.Mochi.Name, () => Settings.Update(c => c.blackCat = !c.blackCat));
             wafflesItem = Item(menu, Cat.Waffles.Name, () => Settings.Update(c => c.brownCat = !c.brownCat));
             noodleItem = Item(menu, "Noodle", () => Settings.Update(c => c.corgi = !c.corgi));
@@ -130,6 +132,8 @@ namespace SnowyCat
             var c = Settings.C;
             pauseItem.Text = c.paused ? "Resume snow" : "Pause snow";
             fireplaceItem.Checked = c.fireplace;
+            treeItem.Checked = c.christmasTree;
+            lightsItem.Checked = c.windowLights;
             mochiItem.Checked = c.blackCat;
             wafflesItem.Checked = c.brownCat;
             noodleItem.Checked = c.corgi;

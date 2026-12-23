@@ -13,8 +13,10 @@ namespace SnowyCat
         public int CanvasH => 40;
         public double SizeFactor => 1.0;
         public int NoseColumn => 42;
+        public int PushColumn => 43;
         public double WalkSpeed => 52;
-        public HashSet<PetAction> Tricks { get; } = new HashSet<PetAction> { PetAction.Sploot, PetAction.Roll, PetAction.Bow, PetAction.Run };
+        public HashSet<PetAction> Tricks { get; } = new HashSet<PetAction> { PetAction.Sploot, PetAction.Roll, PetAction.Bow, PetAction.Run, PetAction.Glass };
+        public PetAction[] Petting { get; } = { PetAction.Purr, PetAction.Nuzzle, PetAction.Roll, PetAction.Stand };
         public PetVoice Voice { get; } = new PetVoice { MeowPitch = 520, MeowLength = 0.5, PurrRate = 3, Kind = VoiceKind.Dog };
 
         public uint[] Palette { get; } = PixelGrid.MakePalette(new Dictionary<char, uint>
@@ -48,6 +50,9 @@ namespace SnowyCat
             [PetAction.Swat] = new PetAnimation(2, 4),
             [PetAction.Nibble] = new PetAnimation(2, 4),
             [PetAction.Startle] = new PetAnimation(1, 1),
+            [PetAction.Nuzzle] = new PetAnimation(4, 2.5),
+            [PetAction.Glass] = new PetAnimation(4, 2.2),
+            [PetAction.Push] = new PetAnimation(2, 2),
         };
 
         private const string Fur = "BHDLlI";
@@ -69,7 +74,12 @@ namespace SnowyCat
                 case PetAction.Crouch:
                 case PetAction.Stretch:
                 case PetAction.Swat: return Bowing(f % 2 == 1);
-                case PetAction.Roll: return Rolling(f % 2 == 1);
+                case PetAction.Roll:
+                case PetAction.Belly: return Rolling(f % 2 == 1);
+                case PetAction.Knead: return Sitting(Eyes.Happy, true, f % 2 == 0 ? -1 : 1, false, blush: true);
+                case PetAction.Nuzzle:      // tilting his head into your hand
+                    return Sitting(Eyes.Happy, f % 4 != 1, 0, false, blush: true)
+                        .Leaning(new[] { -1, 0, 1, 0 }[f % 4], 6, 26);
                 case PetAction.Nibble: return Walking(0, f % 2 == 0, happy: true);
                 case PetAction.Startle: return Walking(0, false);
                 case PetAction.Wave:
@@ -77,6 +87,22 @@ namespace SnowyCat
                 case PetAction.Honey:
                 case PetAction.Offer: return Walking(0, f % 2 == 0, happy: true);
                 case PetAction.LookUp: return Sitting(Eyes.Happy, true, 0, false);
+                case PetAction.Push:        // up on the back legs, both front paws on the window
+                {
+                    double d = f % 2 == 1 ? 1.5 : 0;
+                    return Profile(new[] { L((10, 32), (9 - d, 38.6)), L((26 + d, 24), (40.5, 25)) },
+                                   new[] { L((12.5, 32), (12 - d, 38.6)), L((26 + d, 27), (41, 30)) },
+                                   27.5, (28 + d, 17 + d * 0.5), d > 0 ? Eyes.Closed : Eyes.Happy,
+                                   d == 0, earsBack: d > 0, bodyTilt: -4);
+                }
+                case PetAction.Glass:
+                {
+                    var g = Held(false, 0, open: f % 4 != 3);
+                    double l = f % 4 == 1 ? 2.5 : 0, r = f % 4 == 2 ? 2.5 : 0;
+                    g.ScreenPaw((8.5, 26.5 - l), (15, 31), 'B', 'L', 'I');
+                    g.ScreenPaw((35.5, 26.5 - r), (29, 31), 'B', 'L', 'I');
+                    return g;
+                }
                 case PetAction.Held: return Held(false, f % 2);
                 case PetAction.Fall: return Held(true, 0);
             }
@@ -138,7 +164,7 @@ namespace SnowyCat
             return g;
         }
 
-        private PixelGrid Held(bool scared, int swing)
+        private PixelGrid Held(bool scared, int swing, bool open = false)
         {
             var g = new PixelGrid(CanvasW, CanvasH);
             double sw = swing * 0.6;
@@ -154,8 +180,8 @@ namespace SnowyCat
             g.Triangle((30.4, 12), (31.2, 3.6), (26.4, 10), 'I');
             g.PaintEllipse(22, 16, 1.6, 6, 'L', Ginger);
             g.PaintEllipse(22, 21.8, 5.6, 3.4, 'L', Ginger);
-            FrontEye(g, 15, 15, scared ? Eyes.Wide : Eyes.Happy);
-            FrontEye(g, 25, 15, scared ? Eyes.Wide : Eyes.Happy);
+            FrontEye(g, 15, 15, scared ? Eyes.Wide : (open ? Eyes.Open : Eyes.Happy));
+            FrontEye(g, 25, 15, scared ? Eyes.Wide : (open ? Eyes.Open : Eyes.Happy));
             g.Stamp(new[] { "PP", "PP" }, 21, 19);
             if (scared) g.Stamp(new[] { ".KK.", "KMMK", ".KK." }, 20, 21);
             else

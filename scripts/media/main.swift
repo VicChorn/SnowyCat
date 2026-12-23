@@ -273,6 +273,8 @@ func render(_ name: String, w: Int, h: Int, ground: CGFloat, fps: Double, snow: 
 }
 
 if CommandLine.arguments.contains("--desktop-only") { renderDesktop(); exit(0) }
+if CommandLine.arguments.contains("--lights-only") { renderLights(); exit(0) }
+if CommandLine.arguments.contains("--play-only") { renderPlay(); exit(0) }
 
 // MARK: - 1. Hero: a snowy desktop with everyone
 
@@ -439,3 +441,11 @@ do {
 // MARK: - 6. Snow only, on a desktop with a Swiss village wallpaper (Desktop.swift)
 
 renderDesktop()
+
+// MARK: - 7. Christmas tree, chasing the pointer, climbing onto windows (Play.swift)
+
+renderPlay()
+
+// MARK: - 8. Christmas lights on windows (Lights.swift)
+
+renderLights()

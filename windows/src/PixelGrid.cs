@@ -136,6 +136,31 @@ namespace SnowyCat
         }
 
         /// Mirror left↔right (side views face right; facing left uses this).
+        /// A front paw pressed flat against the inside of the screen: arm, paw, big pad and three toe beans.
+        public void ScreenPaw((double, double) p, (double, double) shoulder, char fur, char paw, char pad)
+        {
+            Stroke(shoulder, p, 2.8, 'K');
+            Stroke(shoulder, p, 1.8, fur);
+            Ellipse(p.Item1, p.Item2, 4.4, 4.2, 'K');
+            Ellipse(p.Item1, p.Item2, 3.4, 3.2, paw);
+            int x = (int)p.Item1, y = (int)p.Item2;
+            Stamp(new[] { ".b.b.".Replace('b', pad), ".....", ".bbb.".Replace('b', pad), ".bbb.".Replace('b', pad) }, x - 2, y - 2);
+            this[x - 3, y] = pad; this[x + 3, y] = pad;
+        }
+
+        public PixelGrid Leaning(int dir, int top, int neck)
+        {
+            // Tilts a front view's head: rows slide sideways, by three pixels at the ears down to one above the neck.
+            if (dir == 0) return this;
+            var o = Copy();
+            for (int y = 0; y < Math.Min(neck, H); y++)
+            {
+                int d = dir * (y < top ? 3 : (y < (top + neck) / 2 ? 2 : 1));
+                for (int x = 0; x < W; x++) o[x, y] = this[x - d, y];
+            }
+            return o;
+        }
+
         public PixelGrid Flipped()
         {
             var o = new PixelGrid(W, H);

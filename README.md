@@ -7,7 +7,7 @@
 <p align="center">
   <i>A cosy winter for your desktop.</i><br>
   Gentle snow that piles up on your windows, a crackling pixel-art fireplace,<br>
-  and four little pixel pets who live along the bottom of your screen.
+  a twinkling Christmas tree, lights on your windows, and four little pixel pets who live along the bottom of your screen.
 </p>
 
 <p align="center">
@@ -28,7 +28,7 @@
   <img src="docs/media/snow-desktop.gif" alt="Gentle snow over a desktop with a Swiss mountain village wallpaper, building up on two windows; one window is shaken and the snow falls off" width="960">
 </p>
 
-<p align="center"><sub>Just the snow, at the gentle default amount. Snow builds up on your windows and along the bottom of the screen; shake a window and it tumbles off. (Sped up for the demo; in real life it takes a few minutes. <a href="docs/media/snow-desktop.mp4">Smoother MP4</a>.)</sub></p>
+<p align="center"><sub>Just the snow, on its own. Snow builds up on your windows and along the bottom of the screen; shake a window and it tumbles off. (Sped up for the demo; in real life it takes a few minutes. <a href="docs/media/snow-desktop.mp4">Smoother MP4</a>.)</sub></p>
 
 ## Turn on the friends
 
@@ -36,7 +36,29 @@
   <img src="docs/media/hero.gif" alt="Snow piling up on windows, a fireplace, two cats, a corgi and a bear" width="960">
 </p>
 
-Switch on a fireplace and up to four pets in Settings: **Lana** and **Tory** the cats, **Biscuit** the corgi and **Mishytka** the bear. Stroke them with the cursor and they purr, click them and they answer, pick them up and drop them. Every few minutes they meet up for a hug, a chase, a shared pot of honey or a nap in a pile.
+Switch on a fireplace, a Christmas tree and up to four pets in Settings: **Lana** and **Tory** the cats, **Biscuit** the corgi and **Mishytka** the bear. Stroke them with the cursor and they purr, click them and they answer, pick them up and drop them. Every few minutes they meet up for a hug, a chase, a shared pot of honey or a nap in a pile.
+
+## New in 0.8: lights, a tree, and pets that play with you
+
+The full list is in the [changelog](CHANGELOG.md).
+
+<table>
+<tr>
+<td colspan="2" valign="top"><img src="docs/media/lights.gif" alt="Christmas lights in the snow on top of two windows: tiny bulbs, warm pinpricks and a sprig of fir; they fade from one window to the other" width="100%"><br>
+<b>Christmas lights on your windows.</b> Tucked in the snow, as warm pinpricks or as a sprig in the corner. They light the window you're using, fade over when you switch, and never cover your tabs. Or one string for the whole screen, in the snow along the bottom.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/media/tree.gif" alt="A pixel Christmas tree with twinkling lights; snow builds up on its branches, then it is shaken and the snow tumbles off" width="100%"><br>
+<b>Christmas tree.</b> Twinkling lights and a glowing star. Snow settles on its branches while it snows. Drag it quickly left and right to shake the snow off. Right-click it for the style (classic or frosted fir).</td>
+<td width="50%" valign="top"><img src="docs/media/chase.gif" alt="A cat and a corgi chase the mouse pointer along the bottom of the screen and pounce, then curl up beside it" width="100%"><br>
+<b>Play with the pointer.</b> Bring the pointer down near the pets and now and then one chases it and pounces. Keep it still and they curl up beside it.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/media/climb.gif" alt="A tabby cat jumps onto a low window, rides along as the window moves, then hops back down" width="100%"><br>
+<b>Climbing onto windows (demo, off by default).</b> Pets jump up onto low windows, walk along the top, ride along when you move the window, and fall off if it closes. Drop a pet onto a window to put it there.</td>
+<td width="50%" valign="top"><b>Gently push windows (off by default).</b> Now and then a pet walks up to a window near the bottom of the screen, stands up, leans on it with both paws and pushes it 10–20 points. Windows only move while you're not using the mouse or keyboard, and never full-screen or maximized ones. On a Mac this needs Accessibility access (the same as snow-free screenshots), and it only asks once you switch it on.</td>
+</tr>
+</table>
 
 ## Contents
 
@@ -95,24 +117,31 @@ A snowflake appears by the clock. If you can't see it, click the small **^** arr
 | Start at login | Settings → General | Settings → General |
 
 **Out of the box:**
-- **On a Mac,** everything is switched on: snow, the fireplace and all four pets.
-- **On Windows,** only gentle snow is on. Turn on the fireplace and the pets in Settings, or from the quick menu.
+- **On a Mac,** snow, the fireplace, the Christmas tree and the two cats, Lana and Tory, are switched on. Biscuit and Mishytka are waiting in Settings → Pets.
+- **On Windows,** only the snow and the lights on windows are on. Turn on the fireplace, the tree and the pets in Settings, or from the quick menu.
+- **Everywhere,** climbing onto windows and pushing windows start switched off (Settings → Pets).
 
 **Things to try:**
 - **Shake a window** by its title bar: its snow falls off.
 - **Close a window** that has snow on it and watch the snow tumble down.
 - **Play with a pet:** stroke it with the mouse (it purrs), click it (it mews, woofs or goes "hrrm!"), drag it up and let go.
 - **Drag the fireplace** anywhere; right-click it to change its style or mute it.
+- **Shake the Christmas tree:** drag it quickly left and right and the snow tumbles off its branches.
+- **Bring the pointer down** near the pets: now and then one feels playful and chases it. After a good stroke they often trot after you for a few seconds.
 - **Use the quick menu** for *Bury my desktop* (a 25-second blizzard) and *Shake it all off*.
-- **Change the look** in Settings: amount of snow, flake size, wind, snow depth, pet size, sound volumes and smoothness.
+- **Change the look** in Settings: amount of snow, flake size, wind, how high the snow gets on windows and along the bottom, pet size, sound volumes and smoothness.
 
 ## What it does
 
 - **Falling snow** in two depth layers, with adjustable amount, flake size and wind.
+- **Christmas lights** along the top of your windows: tucked in the snow, as warm pinpricks, as a sprig in the corner, or hanging along the edge. Seven kinds, four ways to blink. They only light the window you're using, and fade over when you switch. There's also one string for the whole screen, in the snow along the bottom.
+- **Snow that shows on white windows**: a soft halo, shadow or outline, a tint if you like, and five looks for the falling flakes, from fine powder to pixel snowflakes.
+- **Shake a window** and its snow breaks off in chunks (or crumbles like a curtain, or drops in soft clumps).
 - **Snow piles up on top of every app window** and moves with it. Shake a window to knock the snow off. Close a window and its snow tumbles down onto the drift. Switching, hiding or minimising windows keeps their snow.
 - **A snowdrift** along the bottom of each screen (on Windows, on top of the taskbar).
 - **A pixel-art fireplace** with flickering fire, a warm glow and a synthesised crackle. Drag it anywhere; right-click for style, mute, "keep in front" and hide.
-- **Four pixel pets** with their own animations, tricks, voices and scenes together (below).
+- **A pixel Christmas tree** with twinkling lights. Snow settles on its branches; shake it to knock the snow off.
+- **Four pixel pets** with their own animations, tricks, voices and scenes together (below). They sometimes chase the pointer, and can optionally push windows or climb onto them (demo).
 - **Play buttons:** *Bury my desktop* (a 25-second blizzard) and *Shake it all off*.
 - **Stays out of the way:** hides in full-screen apps, and stops completely when the screen is locked or asleep.
 - **Snow-free screenshots.**
@@ -131,7 +160,7 @@ A snowflake appears by the clock. If you can't see it, click the small **^** arr
 | Corgi (he) | **Biscuit** | **Noodle** | Big ears, white socks, fluffy bottom. Sploots, rolls over, play-bows, woofs. |
 | Bear (he) | **Mishytka** | **Mishytka** | A round teddy bear in a striped scarf. Honey, waving, snowflake catching, bear hugs. |
 
-Everyone sits, blinks, wanders, naps (by the fireplace when it's on), purrs with hearts when you stroke them with the cursor, makes a sound and hops when clicked, and can be picked up and dropped. Their voices are synthesised: mews and purrs, woofs and panting, and Mishytka's little "hrrm-hm!" and contented hum.
+Everyone sits, blinks, wanders, naps (by the fireplace when it's on), enjoys being stroked with the cursor (purring with hearts, kneading, leaning into your hand, rolling belly-up, wiggling or waving, depending on the pet), stands up with their paws on your screen, makes a sound and hops when clicked, and can be picked up and dropped. Their voices are synthesised: mews and purrs, woofs and panting, and Mishytka's little "hrrm-hm!" and contented hum.
 
 ### Mishytka
 
@@ -162,8 +191,8 @@ The two versions share the same art, behaviour and sound design. The art is draw
 | | macOS | Windows |
 |---|---|---|
 | Pet names | Lana, Tory, Biscuit, Mishytka | Mochi, Waffles, Noodle, Mishytka |
-| On by default | Snow, fireplace, all pets | Snow only |
-| Default snow amount | 0.45 | 0.2 |
+| On by default | Snow, fireplace, Christmas tree, Lana and Tory | Snow only |
+| Default snow | Light (amount 0.05, small flakes) | Light (amount 0.05, small flakes) |
 | Hidden from screen capture | Off (the screenshot-shortcut trick is on) | On |
 | Version | `Resources/Info.plist` | `windows/SnowyCat.Windows.csproj` |
 
@@ -181,7 +210,7 @@ Needs only the free Xcode Command Line Tools (`xcode-select --install`): no full
 
 The app is signed ad hoc, which is fine for running locally and sharing with friends.
 
-Debug flags: launch the binary with `--scenes` to run pet scenes back to back and print what happens. Add `--scene=<name>` to run just one kind. Names: `snuggle`, `chase`, `greet`, `buttNibble`, `earNibble`, `parade`, `pileNap`, `bearHug`, `honeyShare`, `snowCatch`, `bearNap`. `--settings` opens Settings on launch.
+Debug flags: launch the binary with `--scenes` to run pet scenes back to back and print what happens. Add `--scene=<name>` to run just one kind. Names: `snuggle`, `chase`, `greet`, `buttNibble`, `earNibble`, `parade`, `pileNap`, `bearHug`, `honeyShare`, `snowCatch`, `bearNap`. `--settings` opens Settings on launch. `--pets-debug` prints what pets decide (climbing, chasing, pushing); `--pointer-demo` gives them a pretend pointer sweeping along the bottom of the screen; on macOS, `--stroke-demo` pretends to stroke them and `--push-demo=<pid>` has them push the windows of that one app, and `--shake-demo=<pid>` lets that app shake its own windows. `--settings --page=Lights` opens Settings on one page.
 
 ### Windows
 
@@ -211,7 +240,7 @@ SnowyCat is built to be light. On macOS:
 - **Snow on windows and the drift** are Core Animation shapes, redrawn only when a window moves (otherwise every 1–2 seconds).
 - **The window tracker adapts:** 30 checks per second only while something moves, otherwise 5 per second, and 1 per second when paused.
 - **Everything stops** when the screen is locked, the display sleeps, the screensaver runs or a full-screen app is in front.
-- **Battery saver** (Settings → Smoothness) runs at 20 fps with half-resolution snow; Low Power Mode turns it on automatically.
+- **Battery saver** (Settings → Smoothness) runs at 20 fps, with half-resolution snow on Retina displays. In Low Power Mode, 60 fps becomes 30.
 
 Measured on an Apple Silicon Mac with a 2560×1440 display: about 4–5% CPU for the app plus 6–8% extra WindowServer load, using about 50 MB of memory.
 
@@ -244,6 +273,11 @@ samples/                 early style exploration (pixel art vs vector)
 | `PetSpecies.swift`, `Corgi.swift`, `Bear.swift` | `PetSpecies.cs`, `Corgi.cs`, `Bear.cs` | Pets' pixel art and animation tables |
 | `Pet.swift`, `PetSound.swift` | `Pet.cs`, `Audio.cs` | Pet behaviour and synthesised voices |
 | `PetDirector.swift` | `PetDirector.cs` | Scenes between pets, written as step lists |
+| `TreeArt.swift`, `Tree.swift` | `TreeArt.cs`, `Tree.cs` | The Christmas tree: pixel art, lights, snow on its branches, shaking |
+| `WindowFollower.swift` | `CarriedSnow.cs` | Keeps the snow glued to a window while it moves |
+| `LightsArt.swift`, `Lights.swift` | `LightsArt.cs`, `Lights.cs` | Christmas lights on windows |
+| `SnowLook.swift` | `SnowLook.cs` | Snow colours and how flakes look |
+| `WindowMover.swift` | (`Native.MoveWindowBy` in `Native.cs`) | Gently moving other apps' windows (pets pushing windows) |
 
 **To add a pet animation:**
 1. Add a `PetAction` case.

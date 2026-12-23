@@ -1,17 +1,20 @@
 import AppKit
 import SwiftUI
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
     private let settings = AppSettings.shared
     private var overlay: OverlayController!
     private var statusItem: NSStatusItem!
     private var pauseItem: NSMenuItem!
     private var fireplaceItem: NSMenuItem!
+    private var treeItem: NSMenuItem!
+    private var lightsItem: NSMenuItem!
     private var catItem: NSMenuItem!
     private var toryItem: NSMenuItem!
     private var corgiItem: NSMenuItem!
     private var bearItem: NSMenuItem!
     private var settingsWindow: NSWindow?
+    private var settingsFrame: NSRect?      // where it was when last closed
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         overlay = OverlayController(settings: settings)
@@ -56,6 +59,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         fireplaceItem = NSMenuItem(title: "Fireplace", action: #selector(toggleFireplace), keyEquivalent: "")
         fireplaceItem.target = self
         menu.addItem(fireplaceItem)
+        treeItem = NSMenuItem(title: "Christmas Tree", action: #selector(toggleTree), keyEquivalent: "")
+        lightsItem = NSMenuItem(title: "Lights on Windows", action: #selector(toggleLights), keyEquivalent: "")
+        treeItem.target = self
+        lightsItem.target = self
+        menu.addItem(treeItem)
+        menu.addItem(lightsItem)
         catItem = NSMenuItem(title: "Lana", action: #selector(toggleCat), keyEquivalent: "")
         catItem.target = self
         menu.addItem(catItem)
@@ -84,6 +93,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         pauseItem.title = settings.config.paused ? "Resume Snow" : "Pause Snow"
         fireplaceItem.state = settings.config.fireplace ? .on : .off
+        treeItem.state = settings.config.christmasTree ? .on : .off
+        lightsItem.state = settings.config.windowLights ? .on : .off
         catItem.state = settings.config.blackCat ? .on : .off
         toryItem.state = settings.config.brownCat ? .on : .off
         corgiItem.state = settings.config.corgi ? .on : .off
@@ -94,6 +105,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func buryDesktop() { overlay.buryDesktop() }
     @objc private func clearAll() { overlay.clearAllSnow() }
     @objc private func toggleFireplace() { settings.config.fireplace.toggle() }
+    @objc private func toggleTree() { settings.config.christmasTree.toggle() }
+    @objc private func toggleLights() { settings.config.windowLights.toggle() }
     @objc private func toggleCat() { settings.config.blackCat.toggle() }
     @objc private func toggleTory() { settings.config.brownCat.toggle() }
     @objc private func toggleCorgi() { settings.config.corgi.toggle() }
@@ -119,6 +132,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     buryDesktop: { [weak self] in self?.overlay.buryDesktop() },
                     clearAllSnow: { [weak self] in self?.overlay.clearAllSnow() },
                     resetFireplace: { [weak self] in self?.overlay.fireplace.resetPosition() },
+                    resetTree: { [weak self] in self?.overlay.tree.resetPosition() },
                     callPets: { [weak self] in self?.overlay.callPets() },
                     bringPetsTogether: { [weak self] in self?.overlay.petDirector.bringTogether() }
                 )
@@ -135,10 +149,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             window.appearance = NSAppearance(named: .darkAqua)
             window.contentView = NSHostingView(rootView: view)
             window.isReleasedWhenClosed = false
-            window.center()
+            window.delegate = self
+            if let f = settingsFrame { window.setFrame(f, display: false) } else { window.center() }
             settingsWindow = window
         }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    /// Lets go of the whole window: kept around, its animated previews would go on running out of sight.
+    func windowWillClose(_ notification: Notification) {
+        guard let w = notification.object as? NSWindow, w === settingsWindow else { return }
+        settingsFrame = w.frame
+        settingsWindow = nil
+        DispatchQueue.main.async { w.contentView = nil }
     }
 }

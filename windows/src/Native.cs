@@ -8,7 +8,7 @@ namespace SnowyCat
     internal static class Native
     {
         public const int WS_POPUP = unchecked((int)0x80000000);
-        public const int WS_CAPTION = 0x00C00000;
+        public const int WS_CAPTION = 0x00C00000, WS_THICKFRAME = 0x00040000;
         public const int WS_MAXIMIZE = 0x01000000;
         public const int WS_EX_TOPMOST = 0x00000008;
         public const int WS_EX_TRANSPARENT = 0x00000020;
@@ -106,6 +106,30 @@ namespace SnowyCat
         [DllImport("user32.dll")] public static extern IntPtr SetCapture(IntPtr hwnd);
         [DllImport("user32.dll")] public static extern bool ReleaseCapture();
         [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
+        [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
+
+        /// Seconds since the last mouse or keyboard input.
+        public static double IdleSeconds
+        {
+            get
+            {
+                var li = new LASTINPUTINFO { cbSize = (uint)Marshal.SizeOf(typeof(LASTINPUTINFO)) };
+                if (!GetLastInputInfo(ref li)) return 0;
+                return unchecked((uint)Environment.TickCount - li.dwTime) / 1000.0;
+            }
+        }
+
+        /// Moves another window by a few pixels (pets nudging windows). Windows of apps running as
+        /// administrator can't be moved from here; that just returns false.
+        public static bool MoveWindowBy(IntPtr hwnd, int dx, int dy)
+        {
+            if (!GetWindowRect(hwnd, out RECT r)) return false;
+            return SetWindowPos(hwnd, IntPtr.Zero, r.Left + dx, r.Top + dy, 0, 0,
+                                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        }
         [DllImport("user32.dll")] public static extern IntPtr LoadCursor(IntPtr hInstance, IntPtr cursorName);
         [DllImport("user32.dll")] public static extern IntPtr SetCursor(IntPtr hCursor);
         public const int WM_SETCURSOR = 0x0020;
@@ -114,12 +138,18 @@ namespace SnowyCat
         [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr hwnd, uint cmd);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
 
+        public const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B, WINEVENT_OUTOFCONTEXT = 0;
+        public delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
+        [DllImport("user32.dll")] public static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr module, WinEventProc proc, uint pid, uint thread, uint flags);
+        [DllImport("user32.dll")] public static extern bool UnhookWinEvent(IntPtr hook);
         public delegate bool EnumWindowsProc(IntPtr hwnd, IntPtr lParam);
         [DllImport("user32.dll")] public static extern bool EnumWindows(EnumWindowsProc proc, IntPtr lParam);
         [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr hwnd);
         [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
         [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hwnd);
         [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out RECT r);
+        [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
         [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] public static extern int GetWindowLong(IntPtr hwnd, int index);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr hwnd, StringBuilder sb, int max);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowTextLength(IntPtr hwnd);

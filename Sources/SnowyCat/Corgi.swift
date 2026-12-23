@@ -10,8 +10,10 @@ struct Corgi: PetSpecies {
     let canvasSize = (w: 44, h: 40)
     let sizeFactor = 1.0
     let noseColumn = 42
+    let pushColumn = 43
     let walkSpeed = 52.0
-    let tricks: Set<PetAction> = [.sploot, .roll, .bow, .run]
+    let tricks: Set<PetAction> = [.sploot, .roll, .bow, .run, .glass]
+    let petting: [PetAction] = [.purr, .nuzzle, .roll, .stand]
     let voice = PetVoice(meowPitch: 520, meowLength: 0.5, purrRate: 3, kind: .dog)
 
     let palette: [Character: UInt32] = [
@@ -43,6 +45,9 @@ struct Corgi: PetSpecies {
         .swat: PetAnimation(frames: 2, fps: 4),
         .nibble: PetAnimation(frames: 2, fps: 4),
         .startle: PetAnimation(frames: 1, fps: 1),
+        .nuzzle: PetAnimation(frames: 4, fps: 2.5),
+        .glass: PetAnimation(frames: 4, fps: 2.2),
+        .push: PetAnimation(frames: 2, fps: 2),
     ]
 
     private static let fur: Set<Character> = ["B", "H", "D", "L", "l", "I"]
@@ -59,12 +64,28 @@ struct Corgi: PetSpecies {
         case .sleep: return sploot(sleeping: true, breathe: f % 2 == 1)
         case .sploot: return sploot(sleeping: false, breathe: f % 2 == 1)
         case .bow, .crouch, .stretch, .swat: return bowing(f % 2 == 1)
-        case .roll: return rolling(f % 2 == 1)
+        case .roll, .belly: return rolling(f % 2 == 1)
+        case .knead: return sitting(eyes: .happy, tongue: true, shift: f % 2 == 0 ? -1 : 1, ear: false, blush: true)
+        case .nuzzle:      // tilting his head into your hand
+            return sitting(eyes: .happy, tongue: f % 4 != 1, shift: 0, ear: false, blush: true)
+                .leaning([-1, 0, 1, 0][f % 4], top: 6, neck: 26)
         case .nibble: return walking(0, tongue: f % 2 == 0, happy: true)
         case .startle: return walking(0, tongue: false)
         case .wave, .hug: return walking(0, tongue: true, happy: true, wiggle: f % 2 == 1)
         case .honey, .offer: return walking(0, tongue: f % 2 == 0, happy: true)
         case .lookUp: return sitting(eyes: .happy, tongue: true, shift: 0, ear: false)
+        case .push:        // up on the back legs, both front paws on the window
+            let d = f % 2 == 1 ? 1.5 : 0.0
+            return profile(legs: [((10, 32), (9 - d, 38.6)), ((26 + d, 24), (40.5, 25))],
+                           near: [((12.5, 32), (12 - d, 38.6)), ((26 + d, 27), (41, 30))],
+                           bodyY: 27.5, headAt: (28 + d, 17 + d * 0.5), eyes: d > 0 ? .closed : .happy,
+                           tongue: d == 0, earsBack: d > 0, bodyTilt: -4)
+        case .glass:
+            var g = held(scared: false, swing: 0, open: f % 4 != 3)
+            let (l, r) = [(0.0, 0.0), (2.5, 0), (0, 2.5), (0.0, 0.0)][f % 4]
+            g.screenPaw(at: (8.5, 26.5 - l), from: (15, 31), fur: "B", paw: "L", pad: "I")
+            g.screenPaw(at: (35.5, 26.5 - r), from: (29, 31), fur: "B", paw: "L", pad: "I")
+            return g
         case .held: return held(scared: false, swing: f % 2)
         case .fall: return held(scared: true, swing: 0)
         }
@@ -120,7 +141,7 @@ struct Corgi: PetSpecies {
         return g
     }
 
-    private func held(scared: Bool, swing: Int) -> PixelGrid {
+    private func held(scared: Bool, swing: Int, open: Bool = false) -> PixelGrid {
         var g = PixelGrid(w: canvasSize.w, h: canvasSize.h)
         let sw = Double(swing) * 0.6
         g.stroke([(17, 32), (16.4 - sw, 38.6)], radius: 1.6, "L")
@@ -135,8 +156,8 @@ struct Corgi: PetSpecies {
         g.triangle((30.4, 12), (31.2, 3.6), (26.4, 10), "I")
         g.paintEllipse(22, 16, 1.6, 6, "L", onlyOver: Self.ginger)
         g.paintEllipse(22, 21.8, 5.6, 3.4, "L", onlyOver: Self.ginger)
-        frontEye(&g, x: 15, y: 15, scared ? .wide : .happy)
-        frontEye(&g, x: 25, y: 15, scared ? .wide : .happy)
+        frontEye(&g, x: 15, y: 15, scared ? .wide : (open ? .open : .happy))
+        frontEye(&g, x: 25, y: 15, scared ? .wide : (open ? .open : .happy))
         g.stamp(["PP", "PP"], at: 21, 19)
         if scared { g.stamp([".KK.", "KMMK", ".KK."], at: 20, 21) }
         else { g[19, 21] = "K"; g[20, 22] = "K"; g[23, 22] = "K"; g[24, 21] = "K"; g.stamp(["TT", "TT", "KK"], at: 21, 22) }
